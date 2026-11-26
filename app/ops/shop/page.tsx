@@ -5,6 +5,8 @@ import { toast } from '@/lib/toast';
 import { inr, shopFn } from '@/lib/shop';
 
 // Ops · Shop orders. Every shop order (app, WhatsApp, Instagram, website) in one place.
+// Delivery orders ship by Delhivery: "Packed" books the shipment and makes the label when the Delhivery API is live;
+// until then staff ship from the Delhivery One app and enter the AWB here ("Shipped via Delhivery").
 // Status buttons run the same commands the logistics team sends on WhatsApp, so the customer
 // is messaged exactly as before. Layout follows the ops-design skill: To do / Done, job cards with
 // a Call | Navigate split bar, payment badge first, one primary action per card.
@@ -16,7 +18,9 @@ type Order = {
   fulfilment: string | null; shipping_address: Record<string, string> | null; pincode: string | null; channel: string | null;
   promised_date: string | null; tracking_url: string | null; rx_status: string | null; prescription_id: string | null;
   logistics_acked_at: string | null; logistics_issue: string | null;
+  courier: string | null; awb: string | null; courier_status: string | null; courier_error: string | null; label_path: string | null; weight_g: number | null;
 };
+type Courier = { on: boolean; live: boolean; default_weight_g: number };
 
 const CHANNEL: Record<string, string> = { app: 'App', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat', web: 'Website' };
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
@@ -26,18 +30,20 @@ const addressOf = (o: Order) => {
   return [a.line1 ?? a.address, a.line2, a.landmark, a.city, a.pincode ?? o.pincode].filter(Boolean).join(', ');
 };
 const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const trackUrl = (awb: string) => `https://www.delhivery.com/track-v2/package/${awb}`;
 const day = (ymd: string) => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** The single next step for a paid, open order. */
-function next(o: Order): { cmd: string; label: string } | null {
+function next(o: Order, c: Courier | null): { cmd: string; label: string } | null {
   if (o.payment_status !== 'paid' || closed(o)) return null;
   if (o.rx_status === 'received') return null; // prescription decision comes first
   if (o.rx_status === 'rejected') return null;
   const ds = o.delivery_status ?? 'processing';
+  const auto = !!(c?.on && c.live); // Delhivery API books + labels on "packed"
   if (!o.logistics_acked_at && ds === 'processing') return { cmd: 'ok', label: 'Accept order' };
-  if (ds === 'processing') return { cmd: 'packed', label: isPickup(o) ? 'Packed · tell customer to collect' : 'Mark packed' };
+  if (ds === 'processing') return { cmd: 'packed', label: isPickup(o) ? 'Packed · tell customer to collect' : auto ? 'Packed · book Delhivery + label' : 'Mark packed' };
   if (isPickup(o)) return { cmd: 'delivered', label: 'Mark collected' };
-  if (ds === 'packed') return { cmd: 'out', label: 'Out for delivery' };
+  if (ds === 'packed') return auto ? { cmd: 'packed', label: 'Book Delhivery + label' } : { cmd: '__shipped', label: 'Shipped via Delhivery' };
   return { cmd: 'delivered', label: 'Mark delivered' };
 }
 
@@ -47,22 +53,40 @@ export default function ShopOrders() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [rx, setRx] = useState<{ o: Order; files: { url: string; type: string }[] } | null>(null);
-  const [form, setForm] = useState<{ o: Order; kind: 'cancel' | 'issue' | 'eta' | 'rxbad' | 'shipped' } | null>(null);
+  const [form, setForm] = useState<{ o: Order; kind: 'cancel' | 'issue' | 'eta' | 'rxbad' | 'shipped' | 'weight' } | null>(null);
+  const [courier, setCourier] = useState<Courier | null>(null);
+  const [notice, setNotice] = useState<{ o: Order; text: string } | null>(null);
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
 
   const load = useCallback(() => {
-    shopFn<{ orders: Order[] }>('ops_list', { days: 45 }).then((r) => { setOrders(r.orders); setErr(''); }).catch((e) => setErr(e.message));
+    shopFn<{ orders: Order[]; courier?: Courier }>('ops_list', { days: 45 }).then((r) => { setOrders(r.orders); setCourier(r.courier ?? null); setErr(''); }).catch((e) => setErr(e.message));
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
 
   const run = async (o: Order, command: string) => {
+    if (command === '__shipped') { setForm({ o, kind: 'shipped' }); setFormText(''); return; }
     setBusy(o.id);
     try {
       const r = await shopFn<{ reply: string }>('ops_command', { order_number: o.order_number, command });
-      toast(r.reply.split('\n')[0].slice(0, 140), 'success');
+      // Delhivery replies carry steps (label link, pickup date, fallback); show them in full
+      if (!isPickup(o) && (command === 'packed' || command === 'label') && /delhivery/i.test(r.reply)) setNotice({ o, text: r.reply });
+      else toast(r.reply.split('\n')[0].slice(0, 140), 'success');
       load();
     } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
+  const printLabel = async (o: Order) => {
+    const w = window.open('', '_blank'); // open now so the browser doesn't block it after the wait
+    setBusy(o.id);
+    try {
+      const r = await shopFn<{ url: string }>('ops_label', { order_id: o.id });
+      if (w) w.location.href = r.url; else window.location.href = r.url;
+    } catch (e) { w?.close(); toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
+  const saveWeight = async (o: Order, grams: number) => {
+    setBusy(o.id);
+    try { await shopFn('ops_weight', { order_id: o.id, weight_g: grams }); toast(`Weight saved: ${grams} g`, 'success'); load(); }
+    catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
   };
   const openRx = async (o: Order) => {
     setBusy(o.id);
@@ -92,6 +116,10 @@ export default function ShopOrders() {
         <button type="button" onClick={load} className="text-[13px] font-semibold text-plum">Refresh</button>
       </div>
       <p className="text-[13px] text-muted">{groups.todo.length} to fulfil · {inr(todoValue)} · all channels</p>
+      <p className="mt-1 text-[12px] font-semibold text-plum">
+        {courier?.on && courier.live ? 'Delhivery: live · “Packed” books the courier and makes the label'
+          : 'Delhivery: ship from the Delhivery One app, then tap “Shipped via Delhivery” and enter the AWB'}
+      </p>
 
       <div className="mt-3"><Segmented value={tab} onChange={(v) => setTab(v as typeof tab)} options={[
         { value: 'todo', label: `To do (${groups.todo.length})` },
@@ -107,7 +135,7 @@ export default function ShopOrders() {
         : (
           <div className="mt-4 space-y-3">
             {shown.map((o) => {
-              const n = next(o);
+              const n = next(o, courier);
               const paid = o.payment_status === 'paid';
               const addr = addressOf(o);
               const phone = (o.customer_phone ?? '').replace(/\D/g, '').slice(-10);
@@ -135,6 +163,14 @@ export default function ShopOrders() {
                     </ul>
                     {Number(o.delivery_fee) > 0 && <p className="text-[12px] text-muted">Includes delivery {inr(o.delivery_fee)}</p>}
                     {o.logistics_issue && <p className="mt-1 text-[12px] font-semibold text-danger">Issue: {o.logistics_issue}</p>}
+                    {!isPickup(o) && o.awb && (
+                      <p className="mt-1 text-[12px] text-body">
+                        Delhivery AWB <span className="font-bold">{o.awb}</span>{o.courier_status ? ` · ${o.courier_status}` : ''} ·{' '}
+                        <a href={o.tracking_url || trackUrl(o.awb)} target="_blank" rel="noreferrer" className="font-semibold text-plum">Track</a>
+                      </p>
+                    )}
+                    {!isPickup(o) && !o.awb && o.courier_error && !closed(o) && <p className="mt-1 text-[12px] font-semibold text-danger">Delhivery: {o.courier_error}</p>}
+                    {!isPickup(o) && !o.awb && !closed(o) && paid && <p className="mt-1 text-[12px] text-muted">Parcel weight: {o.weight_g ?? courier?.default_weight_g ?? 500} g{o.weight_g ? '' : ' (default)'}</p>}
                     <p className="mt-1 text-[12px] font-semibold text-plum">Now: {closed(o) ? (o.delivery_status === 'delivered' ? (isPickup(o) ? 'collected' : 'delivered') : 'cancelled') : String(o.delivery_status ?? 'processing').replace(/_/g, ' ')}</p>
 
                     {/* Action stack */}
@@ -156,8 +192,10 @@ export default function ShopOrders() {
                           </button>
                         )}
                         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1 text-[13px] font-semibold">
+                          {!isPickup(o) && o.awb && (o.label_path || courier?.live) && <button type="button" onClick={() => printLabel(o)} disabled={busy === o.id} className="text-plum">Print label</button>}
+                          {!isPickup(o) && !o.awb && <button type="button" onClick={() => { setForm({ o, kind: 'weight' }); setFormText(String(o.weight_g ?? courier?.default_weight_g ?? 500)); }} className="text-plum">Set weight</button>}
+                          {!isPickup(o) && !o.awb && n?.cmd !== '__shipped' && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="text-plum">Shipped via Delhivery</button>}
                           {!isPickup(o) && <button type="button" onClick={() => { setForm({ o, kind: 'eta' }); setFormText('tomorrow'); }} className="text-plum">Set date</button>}
-                          {!isPickup(o) && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="text-plum">Courier link</button>}
                           <button type="button" onClick={() => { setForm({ o, kind: 'issue' }); setFormText(''); }} className="text-plum">Report issue</button>
                           <button type="button" onClick={() => { setForm({ o, kind: 'cancel' }); setFormText(''); }} className="text-danger">Cancel order</button>
                         </div>
@@ -189,11 +227,28 @@ export default function ShopOrders() {
         ) : <p className="pb-4 text-[14px] text-muted">No file found for this order.</p>)}
       </Sheet>
 
-      <Sheet open={!!form} onClose={() => setForm(null)} title={form ? ({ cancel: 'Cancel order', issue: 'Report an issue', eta: 'Delivery date', rxbad: 'Reject prescription', shipped: 'Shipped by courier' } as const)[form.kind] + ` · #${form.o.order_number}` : ''}>
+      <Sheet open={!!notice} onClose={() => setNotice(null)} title={notice ? `Delhivery · #${notice.o.order_number}` : ''}>
+        {notice && (
+          <div className="pb-2">
+            <p className="whitespace-pre-line break-words text-[14px] leading-[1.5] text-body">{notice.text.replace(/https:\/\/\S+/g, '').replace(/Print the label:\s*\n/, '').trim()}</p>
+            {/AWB \d+/.test(notice.text) && (
+              <button type="button" onClick={() => printLabel(notice.o)} className="mt-3 min-h-[50px] w-full rounded-full bg-plum text-[15px] font-bold text-white">Print label</button>
+            )}
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={!!form} onClose={() => setForm(null)} title={form ? ({ cancel: 'Cancel order', issue: 'Report an issue', eta: 'Delivery date', rxbad: 'Reject prescription', shipped: 'Shipped via Delhivery', weight: 'Parcel weight' } as const)[form.kind] + ` · #${form.o.order_number}` : ''}>
         {form && (
           <form className="pb-2" onSubmit={(e) => {
             e.preventDefault();
             const t = formText.trim();
+            if (form.kind === 'weight') {
+              const g = Math.round(Number(t));
+              if (!(g >= 50 && g <= 30000)) { toast('Enter grams between 50 and 30000', 'error'); return; }
+              saveWeight(form.o, g); setForm(null); return;
+            }
+            if (form.kind === 'shipped' && !t) { toast('Enter the AWB number from the Delhivery label', 'error'); return; }
             const cmd = form.kind === 'cancel' ? `cancel ${t}` : form.kind === 'issue' ? `issue ${t}` : form.kind === 'eta' ? `eta ${t}` : form.kind === 'rxbad' ? `rx bad ${t}` : `shipped ${t}`;
             if ((form.kind === 'issue' || form.kind === 'eta') && !t) return;
             run(form.o, cmd.trim()); setForm(null);
@@ -203,9 +258,11 @@ export default function ShopOrders() {
               issue: 'What went wrong? The team is alerted; the customer is not messaged.',
               eta: 'e.g. tomorrow, 28/10 or 28 Oct. The customer is told the new date.',
               rxbad: 'Reason. The team is alerted to call the customer.',
-              shipped: 'Paste the courier tracking link (optional). The customer is told it’s on the way.',
+              shipped: 'Create the order in the Delhivery One app, print and stick its label, then enter the AWB number (or the tracking link). The customer gets the tracking link on WhatsApp.',
+              weight: 'Weigh the packed parcel and enter grams. Delhivery charges by weight, so this keeps the booking accurate.',
             } as const)[form.kind]}</p>
-            <input value={formText} onChange={(e) => setFormText(e.target.value)} autoFocus aria-label="Details"
+            <input value={formText} onChange={(e) => setFormText(form.kind === 'shipped' ? e.target.value.trim() : e.target.value)} autoFocus aria-label="Details"
+              inputMode={form.kind === 'weight' ? 'numeric' : undefined} placeholder={form.kind === 'shipped' ? 'AWB e.g. 4636091290703' : form.kind === 'weight' ? 'grams, e.g. 450' : undefined}
               className="min-h-[48px] w-full rounded-input border border-line bg-surface-alt px-4 text-[15px] outline-none focus:border-plum" />
             <button type="submit" className={`mt-3 min-h-[50px] w-full rounded-full text-[15px] font-bold text-white ${form.kind === 'cancel' || form.kind === 'rxbad' ? 'bg-danger' : 'bg-plum'}`}>Confirm</button>
           </form>
