@@ -15,6 +15,12 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   images: {
+    // Vercel bills each (image × width) as a transformation. Every image on this app is shown at 480px or less,
+    // so a short width list covers all slots at 2x without paying for unused sizes. All values are Next defaults,
+    // so already-cached transformations are reused.
+    imageSizes: [128, 256, 384],
+    deviceSizes: [640, 1080],
+    minimumCacheTTL: 2678400, // 31 days: re-transform only when an image changes
     remotePatterns: [
       {
         protocol: 'https',
