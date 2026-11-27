@@ -22,7 +22,7 @@ type Ctx = {
   support: string;
 };
 
-const DEFAULT_DELIVERY: DeliveryConfig = { fee: 100, free_min: 2000, window: '5 to 8 pm', run_days: [1, 2, 3, 4, 5, 6], cutoff_hour: 13, pickup_enabled: true };
+const DEFAULT_DELIVERY: DeliveryConfig = { fee: 100, free_min: 2000, window: 'by Delhivery courier', run_days: [1, 2, 3, 4, 5, 6], cutoff_hour: 13, pickup_enabled: true };
 const C = createContext<Ctx | null>(null);
 export const useShop = () => {
   const v = useContext(C);

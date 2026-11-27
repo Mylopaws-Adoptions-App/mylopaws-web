@@ -20,7 +20,7 @@ export default function Login() {
   const perks = [
     { e: '🐾', t: 'Ask Mylo', s: 'Our AI shopping assistant finds the right product and size for your pet.' },
     { e: '💸', t: 'Below-MRP prices', s: 'Genuine products from a licensed pet pharmacy in Bangalore.' },
-    { e: '🚚', t: 'Evening delivery or free pickup', s: 'Free delivery on bigger orders, or collect from HSR Layout.' },
+    { e: '🚚', t: 'Delivery in 1–3 days or free pickup', s: 'Shipped by Delhivery across Bangalore, or collect from HSR Layout.' },
     { e: '🔁', t: 'One-tap refills', s: 'Reorder tick & flea care and supplements when they’re due.' },
   ];
 

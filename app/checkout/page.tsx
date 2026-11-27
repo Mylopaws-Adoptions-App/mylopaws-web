@@ -104,7 +104,7 @@ export default function Checkout() {
         <div className="m-3 rounded-[10px] bg-white p-5 shadow-card">
           <p className="flex items-center gap-2 text-[18px] font-bold text-success"><Icons.Check className="h-6 w-6" /> Order placed, thank you!</p>
           <p className="mt-2 text-[14px] text-body">Order <b>#{done.order_number}</b> · {inr(done.total)} paid</p>
-          <p className="mt-1 text-[14px] text-body">{done.pickup ? 'We’ll WhatsApp you when it’s ready to collect from our HSR Layout store.' : <>Arriving <b>{done.promised ?? 'on the next run'}</b>, {delivery.window}. Updates on WhatsApp.</>}</p>
+          <p className="mt-1 text-[14px] text-body">{done.pickup ? 'We’ll WhatsApp you when it’s ready to collect from our HSR Layout store.' : <>Arriving <b>{done.promised ?? 'in 1–3 days'}</b>, {delivery.window}. We’ll WhatsApp you the tracking link when it ships.</>}</p>
           {done.rx && <p className="mt-1 text-[13px] text-muted">Our team checks your prescription before packing.</p>}
           <div className="mt-4 space-y-2">
             <PillButton onClick={() => router.push('/orders')}>Review or track your order</PillButton>
@@ -173,8 +173,8 @@ export default function Checkout() {
         )}
 
         <Step n={needsRx ? 3 : 2} title="Review items">
-          <p className="text-[14px] font-bold text-success">{ful === 'pickup' ? 'Ready for pickup soon' : `Arriving ${nextRun || 'on the next run'}`}</p>
-          <p className="text-[12px] text-muted">{ful === 'pickup' ? 'We’ll message you when it’s packed.' : `Evening run ${delivery.window}. Pay before ${delivery.cutoff_hour > 12 ? delivery.cutoff_hour - 12 + ' pm' : delivery.cutoff_hour + ' am'} for the same-day run.`}</p>
+          <p className="text-[14px] font-bold text-success">{ful === 'pickup' ? 'Ready for pickup soon' : `Arriving ${nextRun || 'in 1–3 days'}`}</p>
+          <p className="text-[12px] text-muted">{ful === 'pickup' ? 'We’ll message you when it’s packed.' : `Shipped ${delivery.window} from our HSR Layout store. Tracking link on WhatsApp.`}</p>
           <div className="mt-2 divide-y divide-line">
             {cart.map((l) => (
               <div key={l.handle} className="flex items-center gap-3 py-2">

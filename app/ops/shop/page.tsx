@@ -153,7 +153,7 @@ export default function ShopOrders() {
                     <div className="mt-2 flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[16px] font-bold text-ink">#{o.order_number} · {o.customer_name || 'Customer'}</p>
-                        <p className="text-[12px] text-muted">{when(o.paid_at ?? o.created_at)}{!isPickup(o) && o.promised_date && !closed(o) ? ` · run ${day(o.promised_date)}` : ''}</p>
+                        <p className="text-[12px] text-muted">{when(o.paid_at ?? o.created_at)}{!isPickup(o) && o.promised_date && !closed(o) ? ` · due ${day(o.promised_date)}` : ''}</p>
                       </div>
                       <p className="shrink-0 text-[18px] font-bold text-ink">{inr(o.total)}</p>
                     </div>

@@ -62,7 +62,7 @@ export default function Home() {
   const banners = [
     { bg: 'from-plum to-plum-dark', t: 'Tick & flea season', s: 'Sprays, washes, spot-ons and collars', cta: 'Shop now', href: '/s?c=Antiparasitic', e: '🪲' },
     { bg: 'from-plum-dark to-plum', t: 'Not sure what to buy?', s: 'Type the problem in the search bar. Mylo picks for you.', cta: 'Ask Mylo', href: '', e: '🐾' },
-    { bg: 'from-plum to-plum-dark', t: `Free delivery over ${inr(delivery.free_min)}`, s: `Evening run ${nextRun || ''} · free pickup in HSR Layout`, cta: 'See deals', href: '/s?k=deals&sort=save', e: '🚚' },
+    { bg: 'from-plum to-plum-dark', t: `Free delivery over ${inr(delivery.free_min)}`, s: `Delivery ${nextRun || 'in 1–3 days'} · free pickup in HSR Layout`, cta: 'See deals', href: '/s?k=deals&sort=save', e: '🚚' },
   ];
 
   return (
@@ -153,7 +153,7 @@ export default function Home() {
         <section className="rounded-[10px] bg-white p-4 text-center shadow-card">
           <div className="grid grid-cols-3 gap-2 text-[11.5px] font-semibold text-ink">
             <div><div className="text-[22px]" aria-hidden>✅</div>Genuine, from a licensed pet pharmacy</div>
-            <div><div className="text-[22px]" aria-hidden>🌆</div>Evening delivery across Bangalore</div>
+            <div><div className="text-[22px]" aria-hidden>🚚</div>Delivered in 1–3 days across Bangalore</div>
             <div><div className="text-[22px]" aria-hidden>↩️</div>Cancel before packing, full refund</div>
           </div>
         </section>

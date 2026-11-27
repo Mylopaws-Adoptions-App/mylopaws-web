@@ -109,7 +109,7 @@ export function ProductRow({ p, children }: { p: Product; children?: React.React
 export function DeliveryLine({ p }: { p: Product }) {
   const { delivery, nextRun } = useShop();
   if (!p.in_stock || p.vaccine) return null;
-  const when = nextRun || 'on the next run';
+  const when = nextRun || 'in 1–3 days';
   return p.price >= delivery.free_min
     ? <p className="text-[12px] text-body"><b>FREE delivery</b> {when}</p>
     : <p className="text-[12px] text-body">Delivery <b>{when}</b> · FREE over {inr(delivery.free_min)}</p>;
