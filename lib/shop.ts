@@ -42,6 +42,7 @@ export const CATEGORIES: { name: string; emoji: string; blurb: string }[] = [
   { name: 'Wound & Pain Relief', emoji: '🩹', blurb: 'Sprays, gels, first aid' },
   { name: 'Cologne & Paw Care', emoji: '🐾', blurb: 'Paw balm & fresheners' },
   { name: 'Dental Care', emoji: '🦷', blurb: 'Fresh breath, clean teeth' },
+  { name: 'Dog Clothing', emoji: '🧥', blurb: 'Hoodies & winter wear' },
 ];
 export const categoryEmoji = (c: string) => CATEGORIES.find((x) => x.name === c)?.emoji ?? '🐾';
 
