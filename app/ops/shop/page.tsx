@@ -11,7 +11,7 @@ import { inr, shopFn } from '@/lib/shop';
 // is messaged exactly as before. Layout follows the ops-design skill: To do / Done, job cards with
 // a Call | Navigate split bar, payment badge first, one primary action per card.
 
-type Item = { title: string; qty: number; line_total?: number };
+type Item = { title: string; qty: number; line_total?: number; digital?: boolean; kit?: boolean; size?: string | null; components?: { label: string; qty: number }[] };
 type Order = {
   id: string; order_number: number; created_at: string; paid_at: string | null; customer_name: string | null; customer_phone: string | null;
   items: Item[]; total: number; delivery_fee: number; status: string; payment_status: string; delivery_status: string | null;
@@ -159,7 +159,17 @@ export default function ShopOrders() {
                     </div>
                     {!isPickup(o) && addr && <p className="mt-1 text-[13px] leading-[1.45] text-body">{addr}</p>}
                     <ul className="mt-2 text-[13px] text-body">
-                      {(o.items ?? []).map((i, k) => <li key={k}>• {i.qty} × {i.title}</li>)}
+                      {(o.items ?? []).map((i, k) => (
+                        <li key={k}>• {i.qty} × {i.title}{i.digital ? ' (e-book, sent automatically)' : ''}
+                          {i.kit && i.components?.length ? (
+                            <ul className="ml-4 mt-1 text-[12px] text-muted">
+                              <li className="font-semibold text-body">Pack in this kit box:</li>
+                              {i.components.map((c, n) => <li key={n}>☐ {c.qty} × {c.label}</li>)}
+                              <li>Free e-book and vet consult go out automatically.</li>
+                            </ul>
+                          ) : null}
+                        </li>
+                      ))}
                     </ul>
                     {Number(o.delivery_fee) > 0 && <p className="text-[12px] text-muted">Includes delivery {inr(o.delivery_fee)}</p>}
                     {o.logistics_issue && <p className="mt-1 text-[12px] font-semibold text-danger">Issue: {o.logistics_issue}</p>}
