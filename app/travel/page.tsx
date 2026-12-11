@@ -13,6 +13,7 @@ import { importMapsLibrary, getMapsAuthError, MapsKeyMissingError } from '@/lib/
 import { payForOrder, confirmPaid } from '@/lib/razorpay';
 import { toast } from '@/lib/toast';
 import { track } from '@/lib/analytics';
+import RideRules from '@/components/RideRules';
 import { Pet, computeFare, mapsLink, placeName } from '@/lib/types';
 
 const MODES = ['Intracity', 'Out Station', 'Train', 'Airline'];
@@ -138,6 +139,10 @@ function Travel() {
   const fare = useMemo(() => (route && fareCfg) ? computeFare(fareCfg, route.km) : null, [route, fareCfg]);
   // Booking fee comes from app_config.fare (the DB enforces the same value). 0 = no advance: confirm without payment.
   const bookingFee = Number(fareCfg?.booking_fee ?? 250);
+  // Ground rule (Travel team, 11 Dec): don't show prices to customers on no-advance bookings; the team
+  // quotes on WhatsApp (fare can change with vehicle model). fare.show_fare=true brings prices back.
+  const showFare = !(bookingFee <= 0) || fareCfg?.show_fare === true;
+  const [agree, setAgree] = useState(false);
   const noAdvance = !(bookingFee > 0);
   const balance = fare != null ? Math.max(0, fare - bookingFee) : 0;
 
@@ -219,21 +224,22 @@ function Travel() {
             <span className="flex h-[68px] w-[68px] items-center justify-center rounded-full bg-success text-white"><Icons.Check className="h-8 w-8" /></span>
           </span>
         </div>
-        <h1 className="mp-rise mt-6 text-center text-[22px] font-bold text-ink">Your ride has been successfully booked</h1>
+        <h1 className="mp-rise mt-6 text-center text-[22px] font-bold text-ink">{done.paid > 0 ? 'Your ride has been successfully booked' : 'Booking request received'}</h1>
+        {done.paid === 0 && <p className="mp-rise-2 mx-auto mt-2 max-w-xs text-center text-[14px] leading-[1.5] text-body">Our Travel team will confirm availability, timing and the fare on WhatsApp shortly.</p>}
         <p className="mp-rise-2 mt-3 text-center text-[14px] text-muted">{done.date}  |  {done.time}</p>
         <p className="mp-rise-2 mt-1 text-center text-[14px] text-muted">Order #{done.id}</p>
 
-        <div className="mt-9 space-y-3">
+        {showFare ? <div className="mt-9 space-y-3">
           <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Total amount</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-ink">₹{done.total}</span></div>
           {done.paid > 0 && <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Amount paid</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-ink">₹{done.paid}</span></div>}
           <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">{done.paid > 0 ? 'Amount to be paid' : 'Pay after the trip'}</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-success">₹{done.balance}</span></div>
-        </div>
+        </div> : <div className="mt-8"><RideRules /></div>}
 
         <div className="mp-rise-3 mt-auto space-y-3 pt-10">
           <PillButton onClick={() => router.push(`/track/travel/${done.id}`)}>Track your ride</PillButton>
           <PillButton variant="secondary" onClick={() => {
             // Book again — keep pet & phone (repeat-customer convenience), clear the trip details.
-            setDone(null); setStep(1);
+            setDone(null); setStep(1); setAgree(false);
             setDateISO(''); setTime(''); setPickup(null); setDrop(null); setRoute(null);
           }}>Book another ride</PillButton>
           <button onClick={() => router.push('/')} className="w-full py-2 text-[15px] font-semibold text-muted">Go home</button>
@@ -338,7 +344,7 @@ function Travel() {
         </div>
         <div className="px-5">
           <h2 className="mt-4 text-center text-[20px] font-bold text-ink">Choose a ride</h2>
-          <div className="mt-3"><ButterCallout tone="bar">{noAdvance ? 'No advance needed. Pay the fare after drop.' : 'Pay booking fees and the remaining payment after drop.'}</ButterCallout></div>
+          <div className="mt-3"><ButterCallout tone="bar">{!noAdvance ? 'Pay booking fees and the remaining payment after drop.' : showFare ? 'No advance needed. Pay the fare after drop.' : 'No advance needed. Our team confirms your ride and fare on WhatsApp.'}</ButterCallout></div>
 
           <button type="button" className="mt-4 flex w-full items-center gap-3 rounded-card bg-plum-soft p-3 text-left transition active:scale-[0.99]">
             <span className="flex h-14 w-16 items-center justify-center rounded-xl bg-white text-3xl">🚕</span>
@@ -347,8 +353,8 @@ function Travel() {
               <span className="block text-[13px] text-muted">{route ? `${route.km.toFixed(1)} km · ~${route.min} min` : '—'}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap text-right">
-              <span className="block text-[15px] font-bold tabular-nums text-success">{noAdvance ? `≈ ₹${fare ?? '—'}` : `Pay ₹${bookingFee}`}</span>
-              <span className="block text-[13px] tabular-nums text-muted">{noAdvance ? 'pay after trip' : `≈ ₹${fare ?? '—'} total`}</span>
+              <span className="block text-[15px] font-bold tabular-nums text-success">{!noAdvance ? `Pay ₹${bookingFee}` : showFare ? `≈ ₹${fare ?? '—'}` : 'No advance'}</span>
+              <span className="block text-[13px] tabular-nums text-muted">{!noAdvance ? `≈ ₹${fare ?? '—'} total` : showFare ? 'pay after trip' : 'fare on WhatsApp'}</span>
             </span>
           </button>
         </div>
@@ -360,9 +366,9 @@ function Travel() {
   return (
     <PageShell variant="mint" size="compact" title="Travel" onBack={onBack} pills={pills} contentKey={step}
       footer={noAdvance
-        ? <PillButton loading={busy} onClick={book}>Confirm booking</PillButton>
+        ? <PillButton disabled={!agree} loading={busy} onClick={book}>Request booking</PillButton>
         : <PillButton trailing={`₹${bookingFee}`} loading={busy} onClick={book}>Pay Booking Amount</PillButton>}>
-      <div className="rounded-card bg-butter p-5 text-center">
+      {showFare && <><div className="rounded-card bg-butter p-5 text-center">
         <p className="text-[14px] font-bold text-ink">{noAdvance ? 'Pay now' : 'Booking Amount'}</p>
         <p className="mt-1 text-[34px] font-extrabold text-success">₹{noAdvance ? 0 : bookingFee}</p>
         {noAdvance && <p className="mt-1 text-[13px] font-semibold text-ink">No advance. You pay the fare after the trip.</p>}
@@ -374,9 +380,23 @@ function Travel() {
         <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">{noAdvance ? 'Pay after the trip' : 'Balance after trip'}</span><span className="shrink-0 whitespace-nowrap tabular-nums text-ink">₹{balance}</span></div>
         <div className="my-1 h-px bg-line" />
         <div className="flex items-baseline justify-between gap-3 text-[15px] font-bold text-plum"><span>Estimated total</span><span className="shrink-0 whitespace-nowrap tabular-nums">₹{fare}</span></div>
-      </div>
+      </div></>}
 
-      <p className="mt-5 text-[12px] leading-[1.5] text-muted">{noAdvance ? 'The fare is collected after the trip. You can cancel free of charge from My Bookings until your driver is on the way.' : 'Balance fare is collected after the trip.'} Estimate may vary with route &amp; waiting time.</p>
+      {noAdvance && (
+        <div className={showFare ? 'mt-6' : ''}>
+          {!showFare && <div className="mb-5 rounded-card bg-butter p-4 text-center">
+            <p className="text-[16px] font-bold text-ink">Nothing to pay now</p>
+            <p className="mt-1 text-[13px] leading-[1.5] text-body">Our Travel team confirms your ride and shares the fare on WhatsApp. You pay after the trip.</p>
+          </div>}
+          <RideRules />
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-card border border-line bg-white p-3">
+            <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-plum" />
+            <span className="text-[14px] leading-[1.45] text-ink">I&apos;ve read these and agree.</span>
+          </label>
+        </div>
+      )}
+
+      <p className="mt-5 text-[12px] leading-[1.5] text-muted">{noAdvance ? 'You can cancel free of charge from My Bookings until your driver is on the way.' : 'Balance fare is collected after the trip.'}{showFare ? ' Estimate may vary with route, waiting time & vehicle.' : ''}</p>
       {err && <p className="mt-3 text-[13px] font-medium text-danger">{err}</p>}
     </PageShell>
   );

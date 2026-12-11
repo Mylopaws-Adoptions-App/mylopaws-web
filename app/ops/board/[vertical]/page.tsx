@@ -105,7 +105,7 @@ function TravelBoard() {
     if (!editFor.pickup_changed_at) { patch.original_date_of_travel = editFor.date_of_travel; patch.original_time_of_travel = editFor.time_of_travel; }
     const { error } = await supabase.from(table).update(patch).eq('id', editFor.id);
     if (error) { toast(error.message, 'error'); return; }
-    toast('Pickup time updated — the customer can review or cancel.', 'success');
+    toast('Pickup time updated — the customer sees it in My Bookings.', 'success');
     setEditFor(null); setEditDate(''); setEditTime(''); load();
   };
 
@@ -158,6 +158,8 @@ function TravelBoard() {
                     </div>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {isAdmin && o.status === 'unassigned' && <ActBtn className="flex-1" onClick={() => setAssignFor(o)}>Assign</ActBtn>}
+                      {/* Part-time drivers are coordinated on WhatsApp: confirm the booking without assigning one in the app. */}
+                      {isAdmin && vertical === 'travel' && o.status === 'unassigned' && <ActBtn tone="secondary" className="flex-1" onClick={() => setStatus(o, 'assigned')}>✓ Confirm (driver on WhatsApp)</ActBtn>}
                       {live && <Link href={`/ops/trip/${vertical}/${o.id}`} className="flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 text-[13px] font-bold text-white">🗺 Trip screen</Link>}
                       {!isAdmin && step && !live && <Link href={`/ops/trip/${vertical}/${o.id}`} className="flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-ink px-4 text-[13px] font-bold text-white">{step.label}</Link>}
                       {isAdmin && step && <ActBtn tone="secondary" className="flex-1" onClick={() => setStatus(o, step.next)}>→ {STATUS_META[step.next].label}</ActBtn>}
@@ -190,7 +192,7 @@ function TravelBoard() {
 
       <Sheet open={!!editFor} onClose={() => { setEditFor(null); setEditDate(''); setEditTime(''); }} title={editFor ? `Edit pickup — #${editFor.id}` : ''}>
         {editFor && (
-          <p className="mb-3 text-[13px] text-muted">Current: {editFor.date_of_travel} · {editFor.time_of_travel}. Changing it lets the customer review or cancel for a refund.</p>
+          <p className="mb-3 text-[13px] text-muted">Current: {editFor.date_of_travel} · {editFor.time_of_travel}. {Number(editFor.booking_fee) > 0 ? 'Changing it lets the customer review or cancel for a refund.' : 'The customer sees the new time in My Bookings and can cancel free.'}</p>
         )}
         <Field label="Pickup date" type="date" value={editDate} min={windowMinISO()} max={windowMaxISO()} onChange={e => setEditDate(e.target.value)} />
         <Field label="Pickup time" type="time" value={editTime} onChange={e => setEditTime(e.target.value)} />

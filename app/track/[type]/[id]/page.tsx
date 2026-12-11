@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import AuthGate, { useSession } from '@/components/AuthGate';
-import { supabase } from '@/lib/supabase';
+import { supabase, getConfig } from '@/lib/supabase';
+import RideRules from '@/components/RideRules';
 import { loadMaps } from '@/lib/maps';
 import { payForOrder, confirmPaid, cancelAndRefund } from '@/lib/razorpay';
 import { STATUS_META, placeName } from '@/lib/types';
@@ -19,6 +20,8 @@ function Track() {
   const table = type === 'travel' ? 'orders' : 'dermacare_orders';
   const [order, setOrder] = useState<any | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [showFareCfg, setShowFareCfg] = useState(false);
+  useEffect(() => { getConfig('fare').then((c: any) => setShowFareCfg(c?.show_fare === true)).catch(() => {}); }, []);
   const [supplier, setSupplier] = useState<any | null>(null);
   const [loc, setLoc] = useState<any | null>(null);
   const [payment, setPayment] = useState<any | null>(null);
@@ -127,6 +130,10 @@ function Track() {
   const paidAmount = payment?.amount ?? order.total_amount ?? order.booking_fee;
   // Travel booked with no advance (booking_fee 0): confirmed on creation, fare collected after the trip.
   const noAdvance = type === 'travel' && !(Number(order.booking_fee) > 0);
+  // Prices stay hidden on no-advance trips (the team quotes on WhatsApp) unless fare.show_fare is on.
+  const showFare = !noAdvance || showFareCfg;
+  // No advance: the booking is a request until the team confirms it (status leaves 'unassigned').
+  const awaitingConfirm = noAdvance && order.status === 'unassigned';
 
   const payNow = () => {
     setRetrying(true);
@@ -138,7 +145,7 @@ function Track() {
 
   // An admin changed the pickup time on a paid, not-yet-started travel booking → the customer
   // may cancel for an automatic refund. pickup_changed_at is the unlock flag (set server-side).
-  const timeChanged = type === 'travel' && !noAdvance && !!order.pickup_changed_at && paid && !cancelled
+  const timeChanged = type === 'travel' && !!order.pickup_changed_at && paid && !cancelled
     && ['unassigned', 'assigned'].includes(order.status);
   // No advance: the customer can cancel any trip that hasn't started, nothing to refund.
   const canFreeCancel = noAdvance && paid && !cancelled && ['unassigned', 'assigned'].includes(order.status);
@@ -207,20 +214,24 @@ function Track() {
           <p className="text-[15px] font-bold text-plum">Pickup time updated</p>
           <p className="mt-1 text-[13px] leading-[1.5] text-body">
             Our team changed your pickup{order.original_date_of_travel || order.original_time_of_travel ? <> from <span className="font-semibold text-ink">{order.original_date_of_travel ?? order.date_of_travel} · {order.original_time_of_travel ?? order.time_of_travel}</span></> : null} to{' '}
-            <span className="font-semibold text-ink">{order.date_of_travel} · {order.time_of_travel}</span>. If this no longer works, you can cancel and we&apos;ll refund your ₹{order.booking_fee} booking fee automatically.
+            <span className="font-semibold text-ink">{order.date_of_travel} · {order.time_of_travel}</span>. {noAdvance
+              ? <>If this doesn&apos;t work for you, cancel below (free) or message us on WhatsApp.</>
+              : <>If this no longer works, you can cancel and we&apos;ll refund your ₹{order.booking_fee} booking fee automatically.</>}
           </p>
-          <div className="mt-3 flex flex-col gap-2">
+          {!noAdvance && <div className="mt-3 flex flex-col gap-2">
             <PillButton variant="secondary" onClick={() => setConfirmCancel(true)}>Cancel &amp; get refund</PillButton>
-          </div>
+          </div>}
         </div>
       )}
 
       {paid && (
         <div className="mb-4 rounded-card border border-success/25 bg-success/5 p-5 text-center mp-pop">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success text-[28px] font-bold text-white">✓</div>
-          <p className="mt-3 text-[19px] font-extrabold text-ink">Booking confirmed!</p>
-          <p className="mt-1 text-[13px] leading-[1.5] text-body">We’ll assign your specialist and confirm the details on WhatsApp.</p>
-          <p className="mt-3 inline-block rounded-full bg-white px-4 py-1 text-[13px] font-bold text-success shadow-card">{noAdvance ? `No advance · pay ₹${order.fare_estimate ?? ''} after the trip` : `₹${paidAmount} paid`}</p>
+          <p className="mt-3 text-[19px] font-extrabold text-ink">{awaitingConfirm ? 'Booking request received' : 'Booking confirmed!'}</p>
+          <p className="mt-1 text-[13px] leading-[1.5] text-body">{awaitingConfirm
+            ? 'Our Travel team will confirm availability, timing and the fare on WhatsApp shortly.'
+            : noAdvance ? 'Your driver will meet you at the cab. Driver details come on WhatsApp.' : 'We’ll assign your specialist and confirm the details on WhatsApp.'}</p>
+          <p className="mt-3 inline-block rounded-full bg-white px-4 py-1 text-[13px] font-bold text-success shadow-card">{!noAdvance ? `₹${paidAmount} paid` : showFare ? `No advance · pay ₹${order.fare_estimate ?? ''} after the trip` : 'No advance · pay after the trip'}</p>
           <button onClick={() => router.push('/bookings')} className="mt-4 min-h-[48px] w-full rounded-btn bg-plum text-[14px] font-bold text-white transition active:scale-[0.98]">View My Bookings</button>
         </div>
       )}
@@ -283,7 +294,7 @@ function Track() {
         {type === 'travel' ? (<>
           <p className="text-body">📍 {placeName(order.pickup_name, order.pickup_address)}</p><p className="text-body">🏁 {placeName(order.drop_name, order.drop_address)}</p>
           <p className="text-body">🗓 {order.date_of_travel} · {order.time_of_travel}</p><p className="text-body">🐾 {order.furbaby_name}</p>
-          {order.fare_estimate && <p className="text-body">💰 Est. fare ₹{order.fare_estimate} {noAdvance ? '(pay after the trip)' : `(₹${order.booking_fee} booking fee)`}</p>}
+          {order.fare_estimate && showFare && <p className="text-body">💰 Est. fare ₹{order.fare_estimate} {noAdvance ? '(pay after the trip)' : `(₹${order.booking_fee} booking fee)`}</p>}
         </>) : (<>
           <p className="text-body">✨ {order.therapy_names}</p><p className="text-body">🏠 {placeName(order.address_name, order.address_text)}</p>
           <p className="text-body">🗓 {order.date_of_appointment} · {order.time_of_appointment}</p><p className="text-body">🐾 {order.furbaby_name}</p>
@@ -291,6 +302,8 @@ function Track() {
         </>)}
         {payment && <p className={`font-semibold ${payment.status === 'paid' ? 'text-success' : payment.status === 'failed' ? 'text-danger' : 'text-muted'}`}>💳 Payment: {payment.status.toUpperCase()}</p>}
       </div>
+
+      {noAdvance && !cancelled && order.status !== 'delivered' && <div className="mt-3"><RideRules /></div>}
 
       {canFreeCancel && (
         <button onClick={() => setConfirmCancel(true)} className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-btn text-[14px] font-semibold text-danger transition active:scale-[0.98]">Cancel this booking</button>
