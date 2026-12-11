@@ -3,7 +3,7 @@ export default function RideRules() {
   const rules = [
     'Booking is subject to confirmation, based on availability. Our team may adjust the pickup time; you\u2019ll see it in My Bookings.',
     'Fare is shared on WhatsApp and may change with the vehicle model.',
-    'No door pickup: please bring your pet down to the cab, and collect them at the cab on drop.',
+    'You board and deboard your pet at the cab; our driver ensures a safe journey.',
     'Your pet must wear a collar and leash (cats in a carrier).',
     'Our driver handles your pet; there\u2019s no separate pet handler on the ride.',
   ];

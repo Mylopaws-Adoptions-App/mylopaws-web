@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { useShop } from './ShopProvider';
 import { CATEGORIES, PROBLEMS, PRODUCT_COLS, Product, readLS, toProduct, writeLS } from '@/lib/shop';
 import { Icons } from '@/components/design';
-import { PawIcon } from '@/components/design/nav-icons';
+import { PawIcon, CartIcon } from '@/components/design/nav-icons';
 import { PetSheet } from './PetSheet';
 
 /** Natural-language queries get a Mylo answer on the results page; plain product names just search. */
@@ -17,7 +17,7 @@ export const looksLikeQuestion = (q: string) =>
 export default function Header({ categories = true, initial = '' }: { categories?: boolean; initial?: string }) {
   const router = useRouter();
   const path = usePathname();
-  const { pet, session } = useShop();
+  const { pet, session, count } = useShop();
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
   const [sugg, setSugg] = useState<Product[]>([]);
@@ -65,6 +65,10 @@ export default function Header({ categories = true, initial = '' }: { categories
           <Link href="/" className="shrink-0 text-[20px] font-extrabold tracking-[-0.5px]" aria-label="Mylopaws home">mylo<span className="text-butter">paws</span></Link>
           <span className="ml-auto" />
           {!session && path !== '/login' && <Link href="/login" className="text-[13px] font-semibold">Sign in ›</Link>}
+          <Link href="/cart" aria-label={count > 0 ? `Cart, ${count} items` : 'Cart'} className="relative flex h-10 w-10 items-center justify-center">
+            <CartIcon className="h-6 w-6" />
+            {count > 0 && <span className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink">{count > 99 ? '99+' : count}</span>}
+          </Link>
         </div>
         <form ref={formRef} onSubmit={(e) => { e.preventDefault(); go(q); }} className="px-3 pb-2.5" role="search">
           <div className="flex h-11 items-center overflow-hidden rounded-[10px] bg-white text-ink shadow-card focus-within:ring-2 focus-within:ring-butter">

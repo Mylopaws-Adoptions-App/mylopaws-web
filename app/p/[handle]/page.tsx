@@ -51,7 +51,7 @@ export default function ProductPage() {
       {p === undefined ? (
         <div className="p-4"><Skeleton className="h-5 w-3/4" /><Skeleton className="mt-3 aspect-square w-full rounded-card" /><Skeleton className="mt-3 h-8 w-1/3" /></div>
       ) : p === null ? (
-        <EmptyState emoji="🐾" title="Product not found" sub="It may have been removed." action={{ label: 'Back to shopping', onClick: () => router.push('/') }} />
+        <EmptyState emoji="🐾" title="Product not found" sub="It may have been removed." action={{ label: 'Back to shopping', onClick: () => router.push('/shop') }} />
       ) : (
         <div className="mp-fade">
           <nav className="px-4 pt-3 text-[12px] text-plum"><Link href={`/s?c=${encodeURIComponent(p.category)}`}>{categoryEmoji(p.category)} {p.category}</Link></nav>

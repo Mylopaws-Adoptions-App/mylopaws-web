@@ -230,7 +230,7 @@ function Track() {
           <p className="mt-3 text-[19px] font-extrabold text-ink">{awaitingConfirm ? 'Booking request received' : 'Booking confirmed!'}</p>
           <p className="mt-1 text-[13px] leading-[1.5] text-body">{awaitingConfirm
             ? 'Our Travel team will confirm availability, timing and the fare on WhatsApp shortly.'
-            : noAdvance ? 'Your driver will meet you at the cab. Driver details come on WhatsApp.' : 'We’ll assign your specialist and confirm the details on WhatsApp.'}</p>
+            : noAdvance ? 'Please board your pet at the cab; our driver ensures a safe journey. Driver details come on WhatsApp.' : 'We’ll assign your specialist and confirm the details on WhatsApp.'}</p>
           <p className="mt-3 inline-block rounded-full bg-white px-4 py-1 text-[13px] font-bold text-success shadow-card">{!noAdvance ? `₹${paidAmount} paid` : showFare ? `No advance · pay ₹${order.fare_estimate ?? ''} after the trip` : 'No advance · pay after the trip'}</p>
           <button onClick={() => router.push('/bookings')} className="mt-4 min-h-[48px] w-full rounded-btn bg-plum text-[14px] font-bold text-white transition active:scale-[0.98]">View My Bookings</button>
         </div>

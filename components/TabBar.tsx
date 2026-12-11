@@ -1,17 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { HomeIcon, ListIcon, UserIcon, CartIcon } from '@/components/design/nav-icons';
+import { HomeIcon, CarIcon, SparkleIcon, BagIcon, UserIcon } from '@/components/design/nav-icons';
 import { useShop } from '@/components/shop/ShopProvider';
 
-// Bottom tab bar, Amazon-app style: Home · Categories · You · Cart (with count). Mylo lives in the search bar.
+// Bottom tab bar: Home (all services) · Travel · Dermacare · Shop (cart count) · You.
 // Mounted ONCE in app/layout.tsx, outside the animated `.mp-page` template, so `position: fixed`
-// always resolves against the viewport. Travel/Dermacare pages still exist but are off the nav.
+// always resolves against the viewport. Homes is on the Home screen; the cart is in the shop header.
 const tabs = [
-  { href: '/', label: 'Home', Icon: HomeIcon, exact: true, match: ['/s', '/p/'] },
-  { href: '/categories', label: 'Categories', Icon: ListIcon },
-  { href: '/account', label: 'You', Icon: UserIcon, match: ['/orders', '/profile'] },
-  { href: '/cart', label: 'Cart', Icon: CartIcon, match: ['/checkout'] },
+  { href: '/', label: 'Home', Icon: HomeIcon, exact: true, match: ['/homes'] },
+  { href: '/travel', label: 'Travel', Icon: CarIcon, match: ['/track/travel'] },
+  { href: '/dermacare', label: 'Dermacare', Icon: SparkleIcon, match: ['/track/dermacare'] },
+  { href: '/shop', label: 'Shop', Icon: BagIcon, match: ['/s', '/p/', '/categories', '/cart', '/checkout', '/ask'] },
+  { href: '/account', label: 'You', Icon: UserIcon, match: ['/orders', '/profile', '/bookings'] },
 ];
 
 const HIDE_TABBAR = ['/login', '/auth', '/ops', '/terms', '/privacy', '/cancellation'];
@@ -37,7 +38,7 @@ export default function TabBar() {
               {active && <span className="absolute top-0 h-[3px] w-10 rounded-b-full bg-plum" />}
               <span className="relative">
                 <Icon className="h-[22px] w-[22px]" />
-                {href === '/cart' && count > 0 && <span className="absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink">{count > 99 ? '99+' : count}</span>}
+                {href === '/shop' && count > 0 && <span className="absolute -right-2.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink">{count > 99 ? '99+' : count}</span>}
               </span>
               {label}
             </Link>

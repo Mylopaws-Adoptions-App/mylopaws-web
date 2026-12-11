@@ -108,7 +108,7 @@ export default function Checkout() {
           {done.rx && <p className="mt-1 text-[13px] text-muted">Our team checks your prescription before packing.</p>}
           <div className="mt-4 space-y-2">
             <PillButton onClick={() => router.push('/orders')}>Review or track your order</PillButton>
-            <PillButton variant="secondary" onClick={() => router.push('/')}>Continue shopping</PillButton>
+            <PillButton variant="secondary" onClick={() => router.push('/shop')}>Continue shopping</PillButton>
           </div>
         </div>
       </div>
@@ -116,7 +116,7 @@ export default function Checkout() {
   }
 
   if (!cart.length) {
-    return <div className="mx-auto min-h-screen max-w-[480px] bg-surface-alt">{Bar}<p className="p-6 text-center text-[14px] text-body">Your cart is empty. <Link href="/" className="font-semibold text-plum">Continue shopping</Link></p></div>;
+    return <div className="mx-auto min-h-screen max-w-[480px] bg-surface-alt">{Bar}<p className="p-6 text-center text-[14px] text-body">Your cart is empty. <Link href="/shop" className="font-semibold text-plum">Continue shopping</Link></p></div>;
   }
 
   return (

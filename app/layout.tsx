@@ -13,13 +13,13 @@ const LOGO = mediaFor('brandLogo');
 const GA_ID = process.env.NEXT_PUBLIC_GA_ID || 'G-GTTJWW777L';
 
 export const metadata: Metadata = {
-  title: 'Mylopaws Shop: pet medicines & care, delivered in Bangalore',
-  description: 'Tick & flea care, skin and coat care, supplements, food and vet medicines for dogs and cats. Ask Mylo, our AI shopping assistant, and get it delivered across Bangalore.',
+  title: 'Mylopaws: pet travel, dermacare, homes & shopping, Bengaluru',
+  description: 'Pet-friendly cabs, 12 skin & coat therapies, cat boarding, and pet medicines and care delivered across Bangalore. Book in minutes.',
   metadataBase: new URL('https://www.mylopaws.app'),
   icons: { icon: LOGO, shortcut: LOGO, apple: LOGO },
   openGraph: {
-    title: 'Mylopaws Shop 🐾',
-    description: 'Pet medicines and care, picked with Mylo and delivered across Bangalore.',
+    title: 'Mylopaws 🐾',
+    description: 'Pet travel, dermacare, homes and shopping, made effortless.',
     url: 'https://www.mylopaws.app',
     images: [{ url: LOGO, alt: 'Mylopaws' }],
   },

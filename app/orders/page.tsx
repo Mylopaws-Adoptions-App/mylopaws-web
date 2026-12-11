@@ -85,7 +85,7 @@ export default function OrdersPage() {
       <h1 className="px-4 pt-4 text-[22px] font-bold text-ink">Your Orders</h1>
       <div className="p-3">
       {err ? <ErrorState onRetry={load} /> : !orders ? <SkeletonList count={3} lines={3} /> : !orders.length ? (
-        <EmptyState emoji="📦" title="No orders yet" sub="Your shop orders will show up here." action={{ label: 'Start shopping', onClick: () => router.push('/') }} />
+        <EmptyState emoji="📦" title="No orders yet" sub="Your shop orders will show up here." action={{ label: 'Start shopping', onClick: () => router.push('/shop') }} />
       ) : (
         <div className="space-y-3">
           {orders.map((o) => {

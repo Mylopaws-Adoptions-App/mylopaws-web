@@ -24,13 +24,13 @@ export default function Account() {
 
   const tile = 'flex min-h-[52px] items-center justify-center rounded-full border border-line bg-surface-alt px-3 text-[14px] font-semibold text-ink';
   const rows: { label: string; href?: string; onClick?: () => void; external?: boolean }[] = [
-    { label: 'Your Orders', href: '/orders' },
+    { label: 'Your Travel, Dermacare & Homes bookings', href: '/bookings' },
+    { label: 'Your shop orders', href: '/orders' },
     { label: 'Buy Again', href: '/orders' },
     { label: pet ? `Your pet: ${pet.name}` : 'Add your pet', onClick: () => setPetOpen(true) },
     { label: 'Your addresses & details', href: '/profile' },
     { label: 'Ask Mylo', onClick: () => openMylo() },
     { label: 'Customer service (WhatsApp)', href: `https://wa.me/${support}`, external: true },
-    { label: 'Past Travel & Dermacare bookings', href: '/bookings' },
     { label: 'Cancellations & refunds', href: '/cancellation' },
   ];
 
