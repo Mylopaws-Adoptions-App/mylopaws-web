@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function CancellationPage() {
   return (
-    <LegalShell title="Cancellation & Refund Policy" updated="15 July 2026">
+    <LegalShell title="Cancellation & Refund Policy" updated="11 December 2026">
       <p className="lead">
         We know plans change. This policy explains how to cancel or reschedule a Mylopaws booking and how refunds
         work for each service. It forms part of our <a href="/terms">Terms &amp; Conditions</a>.
@@ -23,10 +23,10 @@ export default function CancellationPage() {
 
       <h2>2. Pet Travel</h2>
       <ul>
-        <li>The <strong>booking fee</strong> confirms your ride and reserves a driver-partner. It is refundable if you cancel <strong>before a driver is assigned/on the way</strong>.</li>
-        <li>Once a driver is assigned or en route, the booking fee is non-refundable, as the partner has committed time and travel.</li>
-        <li>The balance fare is only charged after the trip, so there is nothing further to refund on a cancelled ride.</li>
-        <li>If <strong>we or the driver-partner cancel</strong> your ride, you receive a full refund of the booking fee.</li>
+        <li>There is <strong>no advance or booking fee</strong> for pet travel. You pay the fare after the trip.</li>
+        <li>You can cancel free of charge from <strong>My Bookings</strong> any time before your driver-partner is on the way.</li>
+        <li>Once the driver-partner is on the way, please message us on WhatsApp to cancel or change the trip.</li>
+        <li>If <strong>we or the driver-partner cancel</strong> your ride, there is nothing to pay. Bookings made earlier with a paid booking fee get a full refund of that fee.</li>
       </ul>
 
       <h2>3. Dermacare</h2>

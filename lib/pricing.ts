@@ -22,8 +22,9 @@ export async function getLandingPrices(): Promise<LandingPrices> {
   ]);
 
   const fullServiceFrom = Number(svc.data?.base_price) || LANDING_PRICE_FALLBACK.fullServiceFrom;
-  const bookingFee = (cfg.data?.value as { booking_fee?: number } | null)?.booking_fee;
-  const travelFrom = Number(bookingFee) || LANDING_PRICE_FALLBACK.travelFrom;
+  const fare = cfg.data?.value as { booking_fee?: number; min_fare?: number } | null;
+  // "From" price: the booking fee when one is charged, else the minimum fare (no-advance bookings).
+  const travelFrom = Number(fare?.booking_fee) || Number(fare?.min_fare) || LANDING_PRICE_FALLBACK.travelFrom;
 
   return { fullServiceFrom, travelFrom };
 }

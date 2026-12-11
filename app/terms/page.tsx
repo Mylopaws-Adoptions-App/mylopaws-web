@@ -42,7 +42,7 @@ export default function TermsPage() {
       <h2>3. Bookings, estimates &amp; pricing</h2>
       <ul>
         <li>Prices and fare figures shown before you pay are <strong>estimates</strong>. Distances, route, waiting time, your pet&apos;s size and coat, and add-ons can change the final amount.</li>
-        <li><strong>Pet Travel:</strong> you pay a booking fee to confirm the ride; the balance fare is collected after the trip.</li>
+        <li><strong>Pet Travel:</strong> no advance is needed to confirm a ride; the fare is collected after the trip.</li>
         <li><strong>Dermacare:</strong> the final price is assessed by our specialist based on your pet&apos;s size, coat, and condition, and is confirmed with you before the service begins.</li>
         <li><strong>Homes:</strong> the nightly rate shown is an estimate; the partner confirms the final quote before you pay.</li>
         <li>All amounts you are charged are calculated on our servers at the time of payment. We do not rely on any total computed on your device.</li>

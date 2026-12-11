@@ -141,7 +141,7 @@ function TravelBoard() {
                         <p><a className="text-plum underline" href={o.pickup_maps_link ?? '#'} target="_blank" rel="noreferrer">📍 {o.pickup_address?.split(',').slice(0, 2).join(',')}</a></p>
                         <p><a className="text-plum underline" href={o.drop_maps_link ?? '#'} target="_blank" rel="noreferrer">🏁 {o.drop_address?.split(',').slice(0, 2).join(',')}</a></p>
                         <p>🗓 {o.date_of_travel} · {o.time_of_travel} {o.distance_km ? `· ${o.distance_km} km` : ''}</p>
-                        {o.fare_estimate && <p>💰 Est ₹{o.fare_estimate} (fee ₹{o.booking_fee} paid)</p>}
+                        {o.fare_estimate && <p>💰 Est ₹{o.fare_estimate} {Number(o.booking_fee) > 0 ? `(fee ₹${o.booking_fee} paid)` : '(no advance, collect full fare)'}</p>}
                       </>) : (<>
                         <p>✨ {o.therapy_names}</p>
                         <p><a className="text-plum underline" href={o.address_maps_link ?? '#'} target="_blank" rel="noreferrer">🏠 {o.address_text?.split(',').slice(0, 2).join(',')}</a></p>

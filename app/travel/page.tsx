@@ -136,7 +136,9 @@ function Travel() {
   }, [dateISO]);
 
   const fare = useMemo(() => (route && fareCfg) ? computeFare(fareCfg, route.km) : null, [route, fareCfg]);
+  // Booking fee comes from app_config.fare (the DB enforces the same value). 0 = no advance: confirm without payment.
   const bookingFee = Number(fareCfg?.booking_fee ?? 250);
+  const noAdvance = !(bookingFee > 0);
   const balance = fare != null ? Math.max(0, fare - bookingFee) : 0;
 
   const recap = dateISO && time ? `${prettyDate(dateISO)}  |  ${to12(Number(time.slice(0, 2)), Number(time.slice(3)))}` : '';
@@ -159,6 +161,18 @@ function Travel() {
         breed: pet.breed, aggressive: pet.aggressive, rescue: pet.rescue, critical: !!pet.critical_notes,
       }).select('id').single();
       if (error) throw error;
+      if (noAdvance) {
+        // Nothing to pay now: the server confirms a no-advance booking on creation. Read it back to be sure.
+        const result = await confirmPaid('travel', order.id);
+        if (result === 'paid') {
+          track('purchase', { transaction_id: String(order.id), value: fare, currency: 'INR', vertical: 'travel', fare_estimate: fare, booking_fee: 0 });
+          setDone({ id: order.id, total: fare, paid: 0, balance: fare, date: prettyDate(dateISO), time: to12(Number(time.slice(0, 2)), Number(time.slice(3))) });
+        } else {
+          setErr('We’re confirming your booking — it’ll appear in My Bookings shortly.');
+          toast('Confirming your booking…', 'info');
+        }
+        return;
+      }
       track('add_payment_info', { vertical: 'travel', value: bookingFee, currency: 'INR' });
       const outcome = await payForOrder('travel', order.id, { name: cust?.name ?? undefined, email: cust?.email ?? undefined, contact: phone.trim() });
       if (outcome === 'dismissed') {
@@ -211,8 +225,8 @@ function Travel() {
 
         <div className="mt-9 space-y-3">
           <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Total amount</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-ink">₹{done.total}</span></div>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Amount paid</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-ink">₹{done.paid}</span></div>
-          <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Amount to be paid</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-success">₹{done.balance}</span></div>
+          {done.paid > 0 && <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">Amount paid</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-ink">₹{done.paid}</span></div>}
+          <div className="flex items-baseline justify-between gap-3 text-[13px]"><span className="min-w-0 font-semibold uppercase tracking-wide text-muted">{done.paid > 0 ? 'Amount to be paid' : 'Pay after the trip'}</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-success">₹{done.balance}</span></div>
         </div>
 
         <div className="mp-rise-3 mt-auto space-y-3 pt-10">
@@ -324,7 +338,7 @@ function Travel() {
         </div>
         <div className="px-5">
           <h2 className="mt-4 text-center text-[20px] font-bold text-ink">Choose a ride</h2>
-          <div className="mt-3"><ButterCallout tone="bar">Pay booking fees and the remaining payment after drop.</ButterCallout></div>
+          <div className="mt-3"><ButterCallout tone="bar">{noAdvance ? 'No advance needed. Pay the fare after drop.' : 'Pay booking fees and the remaining payment after drop.'}</ButterCallout></div>
 
           <button type="button" className="mt-4 flex w-full items-center gap-3 rounded-card bg-plum-soft p-3 text-left transition active:scale-[0.99]">
             <span className="flex h-14 w-16 items-center justify-center rounded-xl bg-white text-3xl">🚕</span>
@@ -333,8 +347,8 @@ function Travel() {
               <span className="block text-[13px] text-muted">{route ? `${route.km.toFixed(1)} km · ~${route.min} min` : '—'}</span>
             </span>
             <span className="shrink-0 whitespace-nowrap text-right">
-              <span className="block text-[15px] font-bold tabular-nums text-success">Pay ₹{bookingFee}</span>
-              <span className="block text-[13px] tabular-nums text-muted">≈ ₹{fare ?? '—'} total</span>
+              <span className="block text-[15px] font-bold tabular-nums text-success">{noAdvance ? `≈ ₹${fare ?? '—'}` : `Pay ₹${bookingFee}`}</span>
+              <span className="block text-[13px] tabular-nums text-muted">{noAdvance ? 'pay after trip' : `≈ ₹${fare ?? '—'} total`}</span>
             </span>
           </button>
         </div>
@@ -345,21 +359,24 @@ function Travel() {
   // ── Step 4: fare breakdown ───────────────────────────────────────────────
   return (
     <PageShell variant="mint" size="compact" title="Travel" onBack={onBack} pills={pills} contentKey={step}
-      footer={<PillButton trailing={`₹${bookingFee}`} loading={busy} onClick={book}>Pay Booking Amount</PillButton>}>
+      footer={noAdvance
+        ? <PillButton loading={busy} onClick={book}>Confirm booking</PillButton>
+        : <PillButton trailing={`₹${bookingFee}`} loading={busy} onClick={book}>Pay Booking Amount</PillButton>}>
       <div className="rounded-card bg-butter p-5 text-center">
-        <p className="text-[14px] font-bold text-ink">Booking Amount</p>
-        <p className="mt-1 text-[34px] font-extrabold text-success">₹{bookingFee}</p>
+        <p className="text-[14px] font-bold text-ink">{noAdvance ? 'Pay now' : 'Booking Amount'}</p>
+        <p className="mt-1 text-[34px] font-extrabold text-success">₹{noAdvance ? 0 : bookingFee}</p>
+        {noAdvance && <p className="mt-1 text-[13px] font-semibold text-ink">No advance. You pay the fare after the trip.</p>}
       </div>
 
       <div className="mt-6 space-y-3">
-        <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">Booking amount (now)</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-success">₹{bookingFee}</span></div>
+        {!noAdvance && <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">Booking amount (now)</span><span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-success">₹{bookingFee}</span></div>}
         <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">Estimated fare</span><span className="shrink-0 whitespace-nowrap tabular-nums text-ink">₹{fare}</span></div>
-        <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">Balance after trip</span><span className="shrink-0 whitespace-nowrap tabular-nums text-ink">₹{balance}</span></div>
+        <div className="flex items-baseline justify-between gap-3 text-[15px]"><span className="min-w-0 text-body">{noAdvance ? 'Pay after the trip' : 'Balance after trip'}</span><span className="shrink-0 whitespace-nowrap tabular-nums text-ink">₹{balance}</span></div>
         <div className="my-1 h-px bg-line" />
         <div className="flex items-baseline justify-between gap-3 text-[15px] font-bold text-plum"><span>Estimated total</span><span className="shrink-0 whitespace-nowrap tabular-nums">₹{fare}</span></div>
       </div>
 
-      <p className="mt-5 text-[12px] leading-[1.5] text-muted">Balance fare is collected after the trip. Estimate may vary with route &amp; waiting time.</p>
+      <p className="mt-5 text-[12px] leading-[1.5] text-muted">{noAdvance ? 'The fare is collected after the trip. You can cancel free of charge from My Bookings until your driver is on the way.' : 'Balance fare is collected after the trip.'} Estimate may vary with route &amp; waiting time.</p>
       {err && <p className="mt-3 text-[13px] font-medium text-danger">{err}</p>}
     </PageShell>
   );

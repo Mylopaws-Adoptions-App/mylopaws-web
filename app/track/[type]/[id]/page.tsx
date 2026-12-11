@@ -125,6 +125,8 @@ function Track() {
   const waNumber = type === 'travel' ? '919036608453' : '919148935441';
   // The amount we actually charged (from the verified payment row) — shown only when paid.
   const paidAmount = payment?.amount ?? order.total_amount ?? order.booking_fee;
+  // Travel booked with no advance (booking_fee 0): confirmed on creation, fare collected after the trip.
+  const noAdvance = type === 'travel' && !(Number(order.booking_fee) > 0);
 
   const payNow = () => {
     setRetrying(true);
@@ -136,17 +138,19 @@ function Track() {
 
   // An admin changed the pickup time on a paid, not-yet-started travel booking → the customer
   // may cancel for an automatic refund. pickup_changed_at is the unlock flag (set server-side).
-  const timeChanged = type === 'travel' && !!order.pickup_changed_at && paid && !cancelled
+  const timeChanged = type === 'travel' && !noAdvance && !!order.pickup_changed_at && paid && !cancelled
     && ['unassigned', 'assigned'].includes(order.status);
+  // No advance: the customer can cancel any trip that hasn't started, nothing to refund.
+  const canFreeCancel = noAdvance && paid && !cancelled && ['unassigned', 'assigned'].includes(order.status);
   const refundedAmt = order.refunded_amount ?? payment?.refunded_amount ?? null;
 
   const doCancel = async () => {
     setCancelling(true);
     try {
       const res = await cancelAndRefund('travel', Number(id));
-      trackEvent('booking_cancel_refund', { vertical: 'travel', value: res?.amount, currency: 'INR' });
+      trackEvent(noAdvance ? 'booking_cancel' : 'booking_cancel_refund', { vertical: 'travel', value: res?.amount, currency: 'INR' });
       setConfirmCancel(false);
-      toast(`Booking cancelled — ₹${res?.amount ?? ''} refund initiated.`, 'success');
+      toast(noAdvance || !res?.amount ? 'Booking cancelled.' : `Booking cancelled — ₹${res?.amount ?? ''} refund initiated.`, 'success');
       load();
     } catch (e: any) {
       toast(e?.message ?? 'Could not cancel — please try again or contact us.', 'error');
@@ -194,7 +198,7 @@ function Track() {
       {order.status === 'cancelled' && (
         <div className="mb-4 rounded-card border border-danger/30 bg-danger/5 p-4">
           <p className="font-bold text-danger">Cancelled{order.cancel_reason ? `: ${order.cancel_reason}` : ''}</p>
-          {refundedAmt != null && <p className="mt-1 text-[13px] font-semibold text-success">₹{refundedAmt} refunded to your original payment method — it typically lands in 3–5 working days.</p>}
+          {refundedAmt != null && Number(refundedAmt) > 0 && <p className="mt-1 text-[13px] font-semibold text-success">₹{refundedAmt} refunded to your original payment method — it typically lands in 3–5 working days.</p>}
         </div>
       )}
 
@@ -216,7 +220,7 @@ function Track() {
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success text-[28px] font-bold text-white">✓</div>
           <p className="mt-3 text-[19px] font-extrabold text-ink">Booking confirmed!</p>
           <p className="mt-1 text-[13px] leading-[1.5] text-body">We’ll assign your specialist and confirm the details on WhatsApp.</p>
-          <p className="mt-3 inline-block rounded-full bg-white px-4 py-1 text-[13px] font-bold text-success shadow-card">₹{paidAmount} paid</p>
+          <p className="mt-3 inline-block rounded-full bg-white px-4 py-1 text-[13px] font-bold text-success shadow-card">{noAdvance ? `No advance · pay ₹${order.fare_estimate ?? ''} after the trip` : `₹${paidAmount} paid`}</p>
           <button onClick={() => router.push('/bookings')} className="mt-4 min-h-[48px] w-full rounded-btn bg-plum text-[14px] font-bold text-white transition active:scale-[0.98]">View My Bookings</button>
         </div>
       )}
@@ -279,7 +283,7 @@ function Track() {
         {type === 'travel' ? (<>
           <p className="text-body">📍 {placeName(order.pickup_name, order.pickup_address)}</p><p className="text-body">🏁 {placeName(order.drop_name, order.drop_address)}</p>
           <p className="text-body">🗓 {order.date_of_travel} · {order.time_of_travel}</p><p className="text-body">🐾 {order.furbaby_name}</p>
-          {order.fare_estimate && <p className="text-body">💰 Est. fare ₹{order.fare_estimate} (₹{order.booking_fee} booking fee)</p>}
+          {order.fare_estimate && <p className="text-body">💰 Est. fare ₹{order.fare_estimate} {noAdvance ? '(pay after the trip)' : `(₹${order.booking_fee} booking fee)`}</p>}
         </>) : (<>
           <p className="text-body">✨ {order.therapy_names}</p><p className="text-body">🏠 {placeName(order.address_name, order.address_text)}</p>
           <p className="text-body">🗓 {order.date_of_appointment} · {order.time_of_appointment}</p><p className="text-body">🐾 {order.furbaby_name}</p>
@@ -287,6 +291,10 @@ function Track() {
         </>)}
         {payment && <p className={`font-semibold ${payment.status === 'paid' ? 'text-success' : payment.status === 'failed' ? 'text-danger' : 'text-muted'}`}>💳 Payment: {payment.status.toUpperCase()}</p>}
       </div>
+
+      {canFreeCancel && (
+        <button onClick={() => setConfirmCancel(true)} className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-btn text-[14px] font-semibold text-danger transition active:scale-[0.98]">Cancel this booking</button>
+      )}
 
       <a href={`https://wa.me/${type === 'travel' ? '919036608453' : '919148935441'}?text=${encodeURIComponent(`Hi! About my booking #${order.id}`)}`}
         target="_blank" rel="noreferrer"
@@ -296,9 +304,11 @@ function Track() {
 
       <Sheet open={confirmCancel} onClose={() => setConfirmCancel(false)} title="Cancel this booking?">
         <p className="mb-4 text-[14px] leading-[1.5] text-body">
-          We&apos;ll cancel booking #{order.id} and refund your ₹{order.booking_fee} booking fee to your original payment method (typically 3–5 working days). This can&apos;t be undone.
+          {noAdvance
+            ? <>We&apos;ll cancel booking #{order.id}. You haven&apos;t paid anything, so there&apos;s nothing to refund. This can&apos;t be undone.</>
+            : <>We&apos;ll cancel booking #{order.id} and refund your ₹{order.booking_fee} booking fee to your original payment method (typically 3–5 working days). This can&apos;t be undone.</>}
         </p>
-        <PillButton loading={cancelling} onClick={doCancel}>Cancel &amp; refund ₹{order.booking_fee}</PillButton>
+        <PillButton loading={cancelling} onClick={doCancel}>{noAdvance ? 'Cancel booking' : <>Cancel &amp; refund ₹{order.booking_fee}</>}</PillButton>
         <button onClick={() => setConfirmCancel(false)} className="mt-2 w-full py-3 text-[15px] font-semibold text-muted">Keep my booking</button>
       </Sheet>
     </PageShell>
