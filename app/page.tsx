@@ -3,18 +3,19 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useShop } from '@/components/shop/ShopProvider';
+import AuthGate from '@/components/AuthGate';
 import { Icons, PhotoBg, Photo, Logo } from '@/components/design';
 import { BagIcon } from '@/components/design/nav-icons';
 
 // App home: all Mylopaws services. Travel, Dermacare and Homes (restored from the pre-shop app),
-// plus Mylopaws Shopping (/shop). Open to everyone; booking flows ask for sign-in themselves.
+// plus Mylopaws Shopping (/shop). Signed-out visitors land on the sign in / sign up screen first, as before.
 const AGAIN: Record<string, { href: string; label: string }> = {
   travel: { href: '/travel', label: 'Book another ride 🚗' },
   dermacare: { href: '/dermacare', label: 'Book Dermacare again ✨' },
   homes: { href: '/homes', label: 'Book boarding again 🐱' },
 };
 
-export default function Home() {
+function Home() {
   const { session } = useShop();
   const [name, setName] = useState('');
   // Repeat-customer warmth: surface a one-tap "book again" for the vertical they last used.
@@ -108,3 +109,5 @@ export default function Home() {
     </div>
   );
 }
+
+export default function Page() { return <AuthGate><Home /></AuthGate>; }
