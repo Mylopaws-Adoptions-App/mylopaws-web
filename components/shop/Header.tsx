@@ -64,7 +64,7 @@ export default function Header({ categories = true, initial = '' }: { categories
         <div className="flex items-center gap-2 px-3 pb-2 pt-2.5">
           <Link href="/" className="shrink-0 text-[20px] font-extrabold tracking-[-0.5px]" aria-label="Mylopaws home">mylo<span className="text-butter">paws</span></Link>
           <span className="ml-auto" />
-          {!session && path !== '/login' && <Link href="/login" className="text-[13px] font-semibold">Sign in ›</Link>}
+          {!session && path !== '/login' && <Link href={`/login?next=${encodeURIComponent(path || '/shop')}`} className="text-[13px] font-semibold">Sign in ›</Link>}
           <Link href="/cart" aria-label={count > 0 ? `Cart, ${count} items` : 'Cart'} className="relative flex h-10 w-10 items-center justify-center">
             <CartIcon className="h-6 w-6" />
             {count > 0 && <span className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-butter px-1 text-[11px] font-bold text-ink">{count > 99 ? '99+' : count}</span>}

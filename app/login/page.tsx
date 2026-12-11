@@ -24,8 +24,14 @@ export default function Login() {
   // then reconcile with the DB in case the owner changes a price later.
   const [prices, setPrices] = useState(LANDING_PRICE_FALLBACK);
 
+  // Where to go after sign-in: ?next= (same-site paths only), else the home screen.
+  const nextPath = () => {
+    const n = new URLSearchParams(window.location.search).get('next') || '/';
+    return n.startsWith('/') && !n.startsWith('//') && !n.startsWith('/login') ? n : '/';
+  };
+
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { if (data.session) router.replace('/'); });
+    supabase.auth.getSession().then(({ data }) => { if (data.session) router.replace(nextPath()); });
     getLandingPrices().then(setPrices).catch(() => {});
   }, [router]);
 
@@ -122,7 +128,7 @@ export default function Login() {
         </Link>
       </div>
 
-      <PhoneAuthSheet open={authOpen} onClose={() => setAuthOpen(false)} />
+      <PhoneAuthSheet open={authOpen} onClose={() => setAuthOpen(false)} onVerified={() => router.replace(nextPath())} />
     </main>
   );
 }

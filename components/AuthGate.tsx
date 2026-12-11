@@ -20,7 +20,11 @@ export default function AuthGate({ children, redirect = '/login' }: { children: 
   }, []);
 
   useEffect(() => {
-    if (ready && !session) router.replace(redirect);
+    if (ready && !session) {
+      // Send people back where they were after signing in (e.g. /travel), not to the home screen.
+      const here = window.location.pathname + window.location.search;
+      router.replace(redirect === '/login' && here !== '/' ? `/login?next=${encodeURIComponent(here)}` : redirect);
+    }
     if (ready && session) {
       // Phone+OTP is the identity. Upsert ONLY the columns we know from auth (id + phone) so we never
       // clobber a name/email the user later sets in their profile. session.user.phone is E.164 without
