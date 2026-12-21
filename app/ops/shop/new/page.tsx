@@ -176,7 +176,7 @@ export default function NewOfflineOrder() {
         <div className="mt-2 flex flex-wrap gap-2">
           {PAY.map((p) => <SelectChip key={p.v} label={p.l} selected={payMode === p.v} onClick={() => setPayMode(p.v)} />)}
         </div>
-      ) : <p className="mt-2 text-[12px] text-muted">It waits in Shop orders → Unpaid. Tap “Mark paid” there when the money comes in; the invoice goes out then.</p>}
+      ) : <p className="mt-2 text-[12px] text-muted">It shows in Shop orders → To do as “Not paid”. Tap “Mark paid” when the money comes in: logistics is alerted (for pickup/delivery) and the invoice goes out then.</p>}
 
       {needsRx && (
         <label className="mt-4 flex items-start gap-3 rounded-[12px] border border-danger/40 bg-danger/5 p-3 text-[14px] text-ink">

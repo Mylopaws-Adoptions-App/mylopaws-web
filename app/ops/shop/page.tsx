@@ -27,6 +27,8 @@ type Courier = { on: boolean; live: boolean; default_weight_g: number };
 const CHANNEL: Record<string, string> = { app: 'App', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat', web: 'Website', offline: 'Offline' };
 const PAY_MODES = [{ v: 'upi', l: 'UPI' }, { v: 'cash', l: 'Cash' }, { v: 'card', l: 'Card' }, { v: 'bank', l: 'Bank transfer' }];
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
+/** Offline (counter/phone) order still to be paid: it stays in To do, since the team has to collect the money. */
+const offlineDue = (o: Order) => o.channel === 'offline' && o.payment_status === 'pending';
 const closed = (o: Order) => ['delivered', 'cancelled'].includes(String(o.delivery_status)) || ['cancelled', 'cancel_requested', 'completed'].includes(o.status);
 const addressOf = (o: Order) => {
   const a = o.shipping_address ?? {};
@@ -111,8 +113,8 @@ export default function ShopOrders() {
       return !t || String(o.order_number).includes(t) || (o.customer_name ?? '').toLowerCase().includes(t) || (o.customer_phone ?? '').includes(t);
     });
     return {
-      todo: list.filter((o) => o.payment_status === 'paid' && !closed(o)).sort((a, b) => a.order_number - b.order_number),
-      unpaid: list.filter((o) => o.payment_status !== 'paid' && !closed(o)),
+      todo: list.filter((o) => (o.payment_status === 'paid' || offlineDue(o)) && !closed(o)).sort((a, b) => a.order_number - b.order_number),
+      unpaid: list.filter((o) => o.payment_status !== 'paid' && !offlineDue(o) && !closed(o)),
       done: list.filter((o) => closed(o)),
     };
   }, [orders, q]);
@@ -203,8 +205,13 @@ export default function ShopOrders() {
                     {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
                       <button type="button" onClick={() => setPayFor(o)} disabled={busy === o.id}
                         className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-success text-[15px] font-bold text-white disabled:opacity-60">
-                        {busy === o.id ? 'Updating…' : 'Mark paid'}
+                        {busy === o.id ? 'Updating…' : `Mark paid · ${inr(o.total)}`}
                       </button>
+                    )}
+                    {offlineDue(o) && !closed(o) && (
+                      <p className="mt-2 text-[12px] font-semibold text-amber-700">
+                        Offline order, not paid yet. Collect {inr(o.total)}, then tap Mark paid: {isPickup(o) ? 'the order is then ready to hand over' : 'logistics is alerted and it can be packed and shipped'}, and the invoice goes out.
+                      </p>
                     )}
                     {/* Action stack */}
                     {paid && !closed(o) && (
