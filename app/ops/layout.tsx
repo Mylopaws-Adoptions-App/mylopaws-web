@@ -53,7 +53,7 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
 
   // GAP 5 — hard route guard: a non-admin (supplier) hitting an admin-only route by URL is bounced,
   // not just visually hidden. (Data is separately protected by RLS.)
-  const ADMIN_ONLY = ['/ops/team', '/ops/composer', '/ops/assistant', '/ops/homes'];
+  const ADMIN_ONLY = ['/ops/team', '/ops/composer', '/ops/assistant', '/ops/homes', '/ops/shop/new', '/ops/shop/books'];
   if (!isAdmin && ADMIN_ONLY.some(p => path === p || path.startsWith(p + '/'))) {
     return (
       <main className="mx-auto flex min-h-screen max-w-[480px] flex-col items-center justify-center bg-white px-6 text-center">

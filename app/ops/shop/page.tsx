@@ -1,5 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useStaff } from '@/components/OpsContext';
 import { Segmented, Sheet, LoadingState } from '@/components/design';
 import { toast } from '@/lib/toast';
 import { inr, shopFn } from '@/lib/shop';
@@ -22,7 +24,8 @@ type Order = {
 };
 type Courier = { on: boolean; live: boolean; default_weight_g: number };
 
-const CHANNEL: Record<string, string> = { app: 'App', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat', web: 'Website' };
+const CHANNEL: Record<string, string> = { app: 'App', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat', web: 'Website', offline: 'Offline' };
+const PAY_MODES = [{ v: 'upi', l: 'UPI' }, { v: 'cash', l: 'Cash' }, { v: 'card', l: 'Card' }, { v: 'bank', l: 'Bank transfer' }];
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
 const closed = (o: Order) => ['delivered', 'cancelled'].includes(String(o.delivery_status)) || ['cancelled', 'cancel_requested', 'completed'].includes(o.status);
 const addressOf = (o: Order) => {
@@ -58,6 +61,9 @@ export default function ShopOrders() {
   const [notice, setNotice] = useState<{ o: Order; text: string } | null>(null);
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
+  const [payFor, setPayFor] = useState<Order | null>(null);
+  const { me } = useStaff();
+  const isAdmin = me?.role === 'admin';
 
   const load = useCallback(() => {
     shopFn<{ orders: Order[]; courier?: Courier }>('ops_list', { days: 45 }).then((r) => { setOrders(r.orders); setCourier(r.courier ?? null); setErr(''); }).catch((e) => setErr(e.message));
@@ -88,6 +94,11 @@ export default function ShopOrders() {
     try { await shopFn('ops_weight', { order_id: o.id, weight_g: grams }); toast(`Weight saved: ${grams} g`, 'success'); load(); }
     catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
   };
+  const markPaid = async (o: Order, payMode: string) => {
+    setBusy(o.id); setPayFor(null);
+    try { await shopFn('ops_mark_paid', { order_id: o.id, pay_mode: payMode }); toast(`#${o.order_number} marked paid · invoice goes out on WhatsApp`, 'success'); load(); }
+    catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
   const openRx = async (o: Order) => {
     setBusy(o.id);
     try { const r = await shopFn<{ files: { url: string; type: string }[] }>('ops_rx', { order_id: o.id }); setRx({ o, files: r.files }); }
@@ -116,6 +127,12 @@ export default function ShopOrders() {
         <button type="button" onClick={load} className="text-[13px] font-semibold text-plum">Refresh</button>
       </div>
       <p className="text-[13px] text-muted">{groups.todo.length} to fulfil · {inr(todoValue)} · all channels</p>
+      {isAdmin && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Link href="/ops/shop/new" className="flex min-h-[44px] items-center justify-center rounded-full bg-plum text-[14px] font-bold text-white">+ Offline order</Link>
+          <Link href="/ops/shop/books" className="flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-plum text-[14px] font-bold text-plum">Books summary</Link>
+        </div>
+      )}
       <p className="mt-1 text-[12px] font-semibold text-plum">
         {courier?.on && courier.live ? 'Delhivery: live · “Packed” books the courier and makes the label'
           : 'Delhivery: ship from the Delhivery One app, then tap “Shipped via Delhivery” and enter the AWB'}
@@ -183,6 +200,12 @@ export default function ShopOrders() {
                     {!isPickup(o) && !o.awb && !closed(o) && paid && <p className="mt-1 text-[12px] text-muted">Parcel weight: {o.weight_g ?? courier?.default_weight_g ?? 500} g{o.weight_g ? '' : ' (default)'}</p>}
                     <p className="mt-1 text-[12px] font-semibold text-plum">Now: {closed(o) ? (o.delivery_status === 'delivered' ? (isPickup(o) ? 'collected' : 'delivered') : 'cancelled') : String(o.delivery_status ?? 'processing').replace(/_/g, ' ')}</p>
 
+                    {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
+                      <button type="button" onClick={() => setPayFor(o)} disabled={busy === o.id}
+                        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-success text-[15px] font-bold text-white disabled:opacity-60">
+                        {busy === o.id ? 'Updating…' : 'Mark paid'}
+                      </button>
+                    )}
                     {/* Action stack */}
                     {paid && !closed(o) && (
                       <div className="mt-3 space-y-2">
@@ -235,6 +258,19 @@ export default function ShopOrders() {
             <p className="text-[12px] text-muted">Check the pet’s name, the medicine and the vet’s signature. Links expire in an hour.</p>
           </div>
         ) : <p className="pb-4 text-[14px] text-muted">No file found for this order.</p>)}
+      </Sheet>
+
+      <Sheet open={!!payFor} onClose={() => setPayFor(null)} title={payFor ? `Mark paid · #${payFor.order_number} · ${inr(payFor.total)}` : ''}>
+        {payFor && (
+          <div className="pb-2">
+            <p className="mb-3 text-[13px] text-muted">How did the customer pay? Their invoice then goes out on WhatsApp.</p>
+            <div className="grid grid-cols-2 gap-2">
+              {PAY_MODES.map((m) => (
+                <button key={m.v} type="button" onClick={() => markPaid(payFor, m.v)} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-[15px] font-bold text-plum">{m.l}</button>
+              ))}
+            </div>
+          </div>
+        )}
       </Sheet>
 
       <Sheet open={!!notice} onClose={() => setNotice(null)} title={notice ? `Delhivery · #${notice.o.order_number}` : ''}>
