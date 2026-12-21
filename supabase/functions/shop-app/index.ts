@@ -594,6 +594,7 @@ Deno.serve(async (req) => {
           // handed over at the counter: nothing for logistics to do, so no logistics/ops alerts
           logistics_alerted_at: handed ? now : null, logistics_acked_at: handed ? now : null, sms_alerted_at: handed ? now : null,
           channel: 'offline', contact_id: `offline:${phone}`,
+          courier: mode === 'delivery' && body.courier === 'rapido' ? 'rapido' : null,
           rx_status: needsRx ? 'verified' : 'not_needed',
           shipping_address: address, pincode,
           notes: JSON.stringify({ source: 'ops-offline', by: st.name, pay_mode: payMode || null, note: String(body.note ?? '').slice(0, 300) || null }),
@@ -725,7 +726,7 @@ Deno.serve(async (req) => {
       // ops_command: same commands the logistics team sends on WhatsApp, run by the logistics bot (customer gets told)
       const num = Math.floor(Number(body.order_number));
       const cmd = String(body.command ?? '').trim().toLowerCase();
-      const ok = /^(ok|packed|label|out|delivered|rx ok|rx bad( .{0,200})?|eta [a-z0-9\/\- ]{1,20}|shipped( \S{1,300})?|issue .{1,300}|cancel( .{0,300})?)$/.test(cmd);
+      const ok = /^(ok|packed|label|out|delivered|rapido|delhivery|rx ok|rx bad( .{0,200})?|eta [a-z0-9\/\- ]{1,20}|shipped( \S{1,300})?|issue .{1,300}|cancel( .{0,300})?)$/.test(cmd);
       if (!(num > 0) || !ok) return json({ error: 'bad command' }, 400);
       const secret = String((await db.from('app_config').select('value').eq('key', 'ops_alert_secret').maybeSingle()).data?.value ?? '');
       const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/logistics-bot`, {

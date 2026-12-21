@@ -30,6 +30,7 @@ export default function NewOfflineOrder() {
   const [landmark, setLandmark] = useState('');
   const [pincode, setPincode] = useState('');
   const [fee, setFee] = useState('0');
+  const [partner, setPartner] = useState<'rapido' | 'delhivery'>('rapido');
   const [paid, setPaid] = useState(true);
   const [payMode, setPayMode] = useState('upi');
   const [rxChecked, setRxChecked] = useState(false);
@@ -80,7 +81,7 @@ export default function NewOfflineOrder() {
       const r = await shopFn<{ order_number: number; total: number }>('ops_offline_order', {
         name: name.trim(), phone: phone10, email: email.trim(), fulfilment: mode, paid, pay_mode: paid ? payMode : null,
         items: lines.map((l) => ({ handle: l.handle, qty: l.qty, price: unitOf(l) })),
-        delivery_fee: deliveryFee, address: mode === 'delivery' ? { line1, landmark, pincode } : null, rx_checked: rxChecked, note,
+        delivery_fee: deliveryFee, courier: mode === 'delivery' ? partner : null, address: mode === 'delivery' ? { line1, landmark, pincode } : null, rx_checked: rxChecked, note,
       });
       toast(`Order #${r.order_number} created · ${inr(r.total)}`, 'success');
       router.replace('/ops/shop');
@@ -163,6 +164,12 @@ export default function NewOfflineOrder() {
           <Field label="Landmark (optional)" value={landmark} onChange={(e) => setLandmark(e.target.value)} />
           <Field label="Pincode" value={pincode} onChange={(e) => setPincode(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" />
           <Field label="Delivery charge (₹)" value={fee} onChange={(e) => setFee(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />
+          <p className="mb-2 text-[13px] font-medium text-muted">Deliver by</p>
+          <div className="flex flex-wrap gap-2">
+            <SelectChip label="Rapido (we book it)" selected={partner === 'rapido'} onClick={() => setPartner('rapido')} />
+            <SelectChip label="Delhivery courier" selected={partner === 'delhivery'} onClick={() => setPartner('delhivery')} />
+          </div>
+          <p className="mt-2 text-[12px] text-muted">{partner === 'rapido' ? 'Mark it “Sent via Rapido” when the rider leaves, then “Delivered”. Payment can be collected after delivery.' : 'Delhivery books the courier and label when packed. It ships paid orders only.'}</p>
         </div>
       )}
 
@@ -176,7 +183,7 @@ export default function NewOfflineOrder() {
         <div className="mt-2 flex flex-wrap gap-2">
           {PAY.map((p) => <SelectChip key={p.v} label={p.l} selected={payMode === p.v} onClick={() => setPayMode(p.v)} />)}
         </div>
-      ) : <p className="mt-2 text-[12px] text-muted">It shows in Shop orders → To do as “Not paid”. Tap “Mark paid” when the money comes in: logistics is alerted (for pickup/delivery) and the invoice goes out then.</p>}
+      ) : <p className="mt-2 text-[12px] text-muted">It shows in Shop orders → To do as “Not paid”, and logistics can still pack and deliver it (by Rapido). Tap “Mark paid” when the money comes in, even after delivery; the invoice goes out then.</p>}
 
       {needsRx && (
         <label className="mt-4 flex items-start gap-3 rounded-[12px] border border-danger/40 bg-danger/5 p-3 text-[14px] text-ink">

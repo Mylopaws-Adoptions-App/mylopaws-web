@@ -29,7 +29,11 @@ const PAY_MODES = [{ v: 'upi', l: 'UPI' }, { v: 'cash', l: 'Cash' }, { v: 'card'
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
 /** Offline (counter/phone) order still to be paid: it stays in To do, since the team has to collect the money. */
 const offlineDue = (o: Order) => o.channel === 'offline' && o.payment_status === 'pending';
-const closed = (o: Order) => ['delivered', 'cancelled'].includes(String(o.delivery_status)) || ['cancelled', 'cancel_requested', 'completed'].includes(o.status);
+const cancelled = (o: Order) => o.delivery_status === 'cancelled' || ['cancelled', 'cancel_requested'].includes(o.status);
+/** Finished: delivered/cancelled, except an offline order delivered before payment, which stays open until it is paid. */
+const closed = (o: Order) => cancelled(o) || ((o.delivery_status === 'delivered' || o.status === 'completed') && !offlineDue(o));
+const delivered = (o: Order) => o.delivery_status === 'delivered';
+const isRapido = (o: Order) => o.courier === 'rapido';
 const addressOf = (o: Order) => {
   const a = o.shipping_address ?? {};
   return [a.line1 ?? a.address, a.line2, a.landmark, a.city, a.pincode ?? o.pincode].filter(Boolean).join(', ');
@@ -38,17 +42,23 @@ const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'nume
 const trackUrl = (awb: string) => `https://www.delhivery.com/track-v2/package/${awb}`;
 const day = (ymd: string) => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
-/** The single next step for a paid, open order. */
+/** The single next step for an open order (paid, or offline pay-later). */
 function next(o: Order, c: Courier | null): { cmd: string; label: string } | null {
-  if (o.payment_status !== 'paid' || closed(o)) return null;
+  if ((o.payment_status !== 'paid' && !offlineDue(o)) || closed(o) || delivered(o)) return null;
   if (o.rx_status === 'received') return null; // prescription decision comes first
   if (o.rx_status === 'rejected') return null;
   const ds = o.delivery_status ?? 'processing';
-  const auto = !!(c?.on && c.live); // Delhivery API books + labels on "packed"
+  const rapido = isRapido(o);
+  // Delhivery API books + labels on "packed"; it ships paid orders only
+  const auto = !!(c?.on && c.live) && !rapido && o.payment_status === 'paid';
   if (!o.logistics_acked_at && ds === 'processing') return { cmd: 'ok', label: 'Accept order' };
   if (ds === 'processing') return { cmd: 'packed', label: isPickup(o) ? 'Packed · tell customer to collect' : auto ? 'Packed · book Delhivery + label' : 'Mark packed' };
   if (isPickup(o)) return { cmd: 'delivered', label: 'Mark collected' };
-  if (ds === 'packed') return auto ? { cmd: 'packed', label: 'Book Delhivery + label' } : { cmd: '__shipped', label: 'Shipped via Delhivery' };
+  if (rapido) return ds === 'packed' ? { cmd: 'out', label: 'Sent via Rapido' } : { cmd: 'delivered', label: 'Mark delivered' };
+  if (ds === 'packed') {
+    if (o.payment_status !== 'paid') return null; // Delhivery needs payment first: Mark paid, or switch to Rapido
+    return auto ? { cmd: 'packed', label: 'Book Delhivery + label' } : { cmd: '__shipped', label: 'Shipped via Delhivery' };
+  }
   return { cmd: 'delivered', label: 'Mark delivered' };
 }
 
@@ -198,9 +208,23 @@ export default function ShopOrders() {
                         <a href={o.tracking_url || trackUrl(o.awb)} target="_blank" rel="noreferrer" className="font-semibold text-plum">Track</a>
                       </p>
                     )}
-                    {!isPickup(o) && !o.awb && o.courier_error && !closed(o) && <p className="mt-1 text-[12px] font-semibold text-danger">Delhivery: {o.courier_error}</p>}
-                    {!isPickup(o) && !o.awb && !closed(o) && paid && <p className="mt-1 text-[12px] text-muted">Parcel weight: {o.weight_g ?? courier?.default_weight_g ?? 500} g{o.weight_g ? '' : ' (default)'}</p>}
-                    <p className="mt-1 text-[12px] font-semibold text-plum">Now: {closed(o) ? (o.delivery_status === 'delivered' ? (isPickup(o) ? 'collected' : 'delivered') : 'cancelled') : String(o.delivery_status ?? 'processing').replace(/_/g, ' ')}</p>
+                    {!isPickup(o) && !o.awb && !isRapido(o) && o.courier_error && !closed(o) && <p className="mt-1 text-[12px] font-semibold text-danger">Delhivery: {o.courier_error}</p>}
+                    {!isPickup(o) && !o.awb && !isRapido(o) && !closed(o) && paid && <p className="mt-1 text-[12px] text-muted">Parcel weight: {o.weight_g ?? courier?.default_weight_g ?? 500} g{o.weight_g ? '' : ' (default)'}</p>}
+                    <p className="mt-1 text-[12px] font-semibold text-plum">Now: {closed(o) ? (o.delivery_status === 'delivered' ? (isPickup(o) ? 'collected' : 'delivered') : 'cancelled') : delivered(o) ? `${isPickup(o) ? 'collected' : 'delivered'} · payment due` : String(o.delivery_status ?? 'processing').replace(/_/g, ' ')}{!isPickup(o) && isRapido(o) ? ' · by Rapido' : ''}</p>
+                    {!isPickup(o) && !o.awb && !closed(o) && !delivered(o) && (paid || offlineDue(o)) && !['shipped', 'out_for_delivery'].includes(String(o.delivery_status)) && (
+                      <div className="mt-2 flex items-center gap-2 text-[13px]">
+                        <span className="text-muted">Deliver by</span>
+                        {(['delhivery', 'rapido'] as const).map((k) => {
+                          const on = k === 'rapido' ? isRapido(o) : !isRapido(o);
+                          return (
+                            <button key={k} type="button" disabled={busy === o.id || on} onClick={() => run(o, k)}
+                              className={`min-h-[36px] rounded-full border-[1.5px] px-3 font-bold ${on ? 'border-plum bg-plum text-white' : 'border-line text-body'}`}>
+                              {k === 'rapido' ? 'Rapido' : 'Delhivery'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
                       <button type="button" onClick={() => setPayFor(o)} disabled={busy === o.id}
@@ -210,11 +234,13 @@ export default function ShopOrders() {
                     )}
                     {offlineDue(o) && !closed(o) && (
                       <p className="mt-2 text-[12px] font-semibold text-amber-700">
-                        Offline order, not paid yet. Collect {inr(o.total)}, then tap Mark paid: {isPickup(o) ? 'the order is then ready to hand over' : 'logistics is alerted and it can be packed and shipped'}, and the invoice goes out.
+                        {delivered(o)
+                          ? `Delivered, payment due. Collect ${inr(o.total)}, then tap Mark paid; the invoice goes out then.`
+                          : `Not paid yet. You can ${isPickup(o) ? 'hand it over' : 'send it by Rapido'} and collect ${inr(o.total)} later, then tap Mark paid.${isPickup(o) ? '' : ' Delhivery ships paid orders only.'}`}
                       </p>
                     )}
                     {/* Action stack */}
-                    {paid && !closed(o) && (
+                    {(paid || offlineDue(o)) && !closed(o) && !delivered(o) && (
                       <div className="mt-3 space-y-2">
                         {o.prescription_id && (o.rx_status === 'received' || o.rx_status === 'rejected') && (
                           <>
@@ -233,8 +259,8 @@ export default function ShopOrders() {
                         )}
                         <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1 text-[13px] font-semibold">
                           {!isPickup(o) && o.awb && (o.label_path || courier?.live) && <button type="button" onClick={() => printLabel(o)} disabled={busy === o.id} className="text-plum">Print label</button>}
-                          {!isPickup(o) && !o.awb && <button type="button" onClick={() => { setForm({ o, kind: 'weight' }); setFormText(String(o.weight_g ?? courier?.default_weight_g ?? 500)); }} className="text-plum">Set weight</button>}
-                          {!isPickup(o) && !o.awb && n?.cmd !== '__shipped' && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="text-plum">Shipped via Delhivery</button>}
+                          {!isPickup(o) && !o.awb && !isRapido(o) && <button type="button" onClick={() => { setForm({ o, kind: 'weight' }); setFormText(String(o.weight_g ?? courier?.default_weight_g ?? 500)); }} className="text-plum">Set weight</button>}
+                          {!isPickup(o) && !o.awb && !isRapido(o) && paid && n?.cmd !== '__shipped' && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="text-plum">Shipped via Delhivery</button>}
                           {!isPickup(o) && <button type="button" onClick={() => { setForm({ o, kind: 'eta' }); setFormText('tomorrow'); }} className="text-plum">Set date</button>}
                           <button type="button" onClick={() => { setForm({ o, kind: 'issue' }); setFormText(''); }} className="text-plum">Report issue</button>
                           <button type="button" onClick={() => { setForm({ o, kind: 'cancel' }); setFormText(''); }} className="text-danger">Cancel order</button>
