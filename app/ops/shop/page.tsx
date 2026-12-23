@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useStaff } from '@/components/OpsContext';
+import { supabase, fnUrl } from '@/lib/supabase';
 import { Segmented, Sheet, LoadingState } from '@/components/design';
 import { toast } from '@/lib/toast';
 import { inr, shopFn } from '@/lib/shop';
@@ -25,6 +26,19 @@ type Order = {
 type Courier = { on: boolean; live: boolean; default_weight_g: number };
 
 const CHANNEL: Record<string, string> = { app: 'App', whatsapp: 'WhatsApp', instagram: 'Instagram', chat: 'Chat', web: 'Website', offline: 'Offline' };
+/** Abandoned checkout: a website/app order whose payment never completed. */
+const abandoned = (o: Order) => o.payment_status !== 'paid' && o.channel !== 'offline' && !['cancelled', 'cancel_requested', 'completed', 'test'].includes(o.status);
+async function payFn<T = any>(action: string, body: object = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(fnUrl('shop-payments'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify({ action, ...body }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? 'Something went wrong. Please try again.');
+  return j as T;
+}
 const PAY_MODES = [{ v: 'upi', l: 'UPI' }, { v: 'cash', l: 'Cash' }, { v: 'card', l: 'Card' }, { v: 'bank', l: 'Bank transfer' }];
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
 /** Offline (counter/phone) order still to be paid: it stays in To do, since the team has to collect the money. */
@@ -74,6 +88,7 @@ export default function ShopOrders() {
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
   const [payFor, setPayFor] = useState<Order | null>(null);
+  const [nudges, setNudges] = useState<Record<string, { nudged_at: string | null; link: string | null }>>({});
   const { me } = useStaff();
   const isAdmin = me?.role === 'admin';
 
@@ -105,6 +120,21 @@ export default function ShopOrders() {
     setBusy(o.id);
     try { await shopFn('ops_weight', { order_id: o.id, weight_g: grams }); toast(`Weight saved: ${grams} g`, 'success'); load(); }
     catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
+  useEffect(() => {
+    if (!isAdmin) return;
+    const ids = (orders ?? []).filter(abandoned).map((o) => o.id);
+    if (!ids.length) return;
+    payFn<{ status: Record<string, { nudged_at: string | null; link: string | null }> }>('nudge_status', { ids }).then((r) => setNudges(r.status)).catch(() => {});
+  }, [orders, isAdmin]);
+  const sendReminder = async (o: Order) => {
+    if (!confirm(`Send ${o.customer_name || 'the customer'} a WhatsApp reminder with a payment link for order #${o.order_number} (${inr(o.total)})?`)) return;
+    setBusy(o.id);
+    try {
+      const r = await payFn<{ link: string }>('nudge', { order_id: o.id });
+      toast(`Reminder sent to ${o.customer_name || 'customer'} on WhatsApp`, 'success');
+      setNudges((n) => ({ ...n, [o.id]: { nudged_at: new Date().toISOString(), link: r.link } }));
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
   };
   const markPaid = async (o: Order, payMode: string) => {
     setBusy(o.id); setPayFor(null);
@@ -182,6 +212,7 @@ export default function ShopOrders() {
                     <div className="mt-2 flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-[16px] font-bold text-ink">#{o.order_number} · {o.customer_name || 'Customer'}</p>
+                        {phone && <p className="text-[13px] font-semibold text-body">+91 {phone.slice(0, 5)} {phone.slice(5)}</p>}
                         <p className="text-[12px] text-muted">{when(o.paid_at ?? o.created_at)}{!isPickup(o) && o.promised_date && !closed(o) ? ` · due ${day(o.promised_date)}` : ''}</p>
                       </div>
                       <p className="shrink-0 text-[18px] font-bold text-ink">{inr(o.total)}</p>
@@ -226,6 +257,24 @@ export default function ShopOrders() {
                       </div>
                     )}
 
+                    {abandoned(o) && isAdmin && phone && (
+                      <div className="mt-3 rounded-[12px] bg-amber-50 p-3">
+                        <p className="text-[12px] text-amber-800">
+                          Checkout started, payment not completed.{' '}
+                          {nudges[o.id]?.nudged_at ? `Reminder sent ${when(nudges[o.id]!.nudged_at!)}.` : 'No reminder sent yet.'}
+                        </p>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <button type="button" onClick={() => sendReminder(o)} disabled={busy === o.id}
+                            className="min-h-[44px] rounded-full bg-plum text-[13px] font-bold text-white disabled:opacity-60">
+                            {busy === o.id ? 'Sending…' : nudges[o.id]?.nudged_at ? 'Send again' : 'Send pay reminder'}
+                          </button>
+                          <a href={`https://wa.me/91${phone}?text=${encodeURIComponent(`Hi${o.customer_name ? ' ' + o.customer_name.split(' ')[0] : ''}, this is Mylopaws. Your order #${o.order_number} (${inr(o.total)}) is saved but the payment didn't go through.${nudges[o.id]?.link ? ` You can pay here: ${nudges[o.id]!.link}` : ''} Can we help?`)}`}
+                            target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-plum text-[13px] font-bold text-plum">
+                            💬 WhatsApp myself
+                          </a>
+                        </div>
+                      </div>
+                    )}
                     {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
                       <button type="button" onClick={() => setPayFor(o)} disabled={busy === o.id}
                         className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-success text-[15px] font-bold text-white disabled:opacity-60">

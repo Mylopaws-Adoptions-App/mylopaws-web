@@ -57,3 +57,6 @@ export const MegaphoneIcon = (p: P) => (
 export const MoreIcon = (p: P) => (
   <svg {...svg(p)}><circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none" /></svg>
 );
+export const ChatIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M4 5h16v11H9l-5 4V5z" /><path d="M8 9.5h8M8 12.5h5" /></svg>
+);
