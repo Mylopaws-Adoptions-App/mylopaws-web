@@ -22,7 +22,7 @@ import { Check, Search } from '@/components/design/icons';
 type Item = { title: string; qty: number; line_total?: number; digital?: boolean; kit?: boolean; size?: string | null; components?: { label: string; qty: number }[] };
 type Order = {
   id: string; order_number: number; created_at: string; paid_at: string | null; customer_name: string | null; customer_phone: string | null;
-  items: Item[]; total: number; delivery_fee: number; status: string; payment_status: string; delivery_status: string | null;
+  items: Item[]; total: number; delivery_fee: number; status: string; payment_status: string; delivery_status: string | null; razorpay_payment_id?: string | null;
   fulfilment: string | null; shipping_address: Record<string, string> | null; pincode: string | null; channel: string | null;
   promised_date: string | null; tracking_url: string | null; rx_status: string | null; prescription_id: string | null;
   logistics_acked_at: string | null; logistics_issue: string | null;
@@ -45,9 +45,10 @@ async function payFn<T = any>(action: string, body: object = {}): Promise<T> {
   return j as T;
 }
 type PickupInfo = { last_pickup_date: string | null; last_pickup_time: string | null; location: string | null; live: boolean; waiting: { order_number: number; customer_name: string | null; awb: string; label: boolean }[] };
-async function courierFn<T = any>(action: string, body: object = {}): Promise<T> {
+const cancelFn = <T = any,>(action: string, body: object = {}) => courierFn<T>(action, body, 'ops-cancel');
+async function courierFn<T = any>(action: string, body: object = {}, fn = 'ops-courier'): Promise<T> {
   const { data: { session } } = await supabase.auth.getSession();
-  const res = await fetch(fnUrl('ops-courier'), {
+  const res = await fetch(fnUrl(fn), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
     body: JSON.stringify({ action, ...body }),
@@ -109,7 +110,7 @@ function trail(o: Order): { stops: string[]; done: number } {
 /** One plain sentence: what is happening with this order, or what to do. */
 function nowLine(o: Order, p: PickupInfo | null): string {
   const ds = o.delivery_status ?? 'processing';
-  if (cancelled(o)) return refundDue(o) ? `Cancelled. Refund ${inr(o.total)} in Razorpay.` : 'Cancelled.';
+  if (cancelled(o)) return refundDue(o) ? `Cancelled. ${inr(o.total)} still has to go back to the customer.` : 'Cancelled.';
   if (delivered(o)) return offlineDue(o) ? `${isPickup(o) ? 'Collected' : 'Delivered'}. Collect ${inr(o.total)}, then tap Mark paid.` : isPickup(o) ? 'Collected.' : 'Delivered.';
   if (isDigital(o)) return 'E-book only. It goes out automatically, nothing to pack.';
   if (o.rx_status === 'received') return 'Check the prescription before packing.';
@@ -167,7 +168,7 @@ export default function ShopOrders() {
   const [pDay, setPDay] = useState('');
   const [pSlot, setPSlot] = useState('15:00');
   const [pBusy, setPBusy] = useState(false);
-  const [notice, setNotice] = useState<{ o: Order; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ o: Order; text: string; title?: string } | null>(null);
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
   const [payFor, setPayFor] = useState<Order | null>(null);
@@ -190,6 +191,47 @@ export default function ShopOrders() {
       else toast(r.reply.split('\n')[0].slice(0, 140), 'success');
       load();
     } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
+  /** Cancel → Delhivery shipment cancelled → (admin's choice) refund. Each step reports its own result. */
+  const cancelOrder = async (o: Order, reason: string, alsoRefund: boolean) => {
+    setForm(null); setBusy(o.id);
+    const lines: string[] = [];
+    try {
+      const r = await shopFn<{ reply: string }>('ops_command', { order_number: o.order_number, command: `cancel ${reason}`.trim() });
+      if (!/marked cancelled|is cancelled/i.test(r.reply)) { setNotice({ o, text: r.reply, title: 'Not cancelled' }); return; }
+      lines.push('✓ Order cancelled');
+      if (o.awb) {
+        try { await cancelFn('awb_cancel', { order_id: o.id }); lines.push(`✓ Delhivery AWB ${o.awb} cancelled. Don’t hand over the parcel.`); }
+        catch (e) { lines.push(`✗ ${(e as Error).message}`); }
+      }
+      if (alsoRefund) lines.push(await refundLine(o));
+      else if (o.payment_status === 'paid') lines.push(`• Refund of ${inr(o.total)} still due. ${isAdmin ? 'It’s in the Done tab.' : 'An admin has to approve it.'}`);
+      setNotice({ o, text: lines.join('\n'), title: 'Cancelled' });
+    } catch (e) { setNotice({ o, text: [...lines, `✗ ${(e as Error).message}`].join('\n'), title: 'Cancel order' }); }
+    finally { setBusy(null); load(); }
+  };
+  const refundLine = async (o: Order) => {
+    try {
+      const r = await cancelFn<{ already?: boolean; told?: boolean }>('refund', { order_id: o.id, amount: Number(o.total) });
+      return r.already ? '✓ Already refunded' : `✓ ${inr(o.total)} refund started${r.told ? ', customer told on WhatsApp' : '. Couldn’t message the customer, please call'}`;
+    } catch (e) { return `✗ ${(e as Error).message}`; }
+  };
+  const refundNow = async (o: Order) => {
+    if (!confirm(`Refund ${inr(o.total)} to ${o.customer_name || 'the customer'} for order #${o.order_number}? This can’t be undone.`)) return;
+    setBusy(o.id);
+    const text = await refundLine(o);
+    setNotice({ o, text, title: 'Refund' }); setBusy(null); load();
+  };
+  const refundedByHand = async (o: Order) => {
+    if (!confirm(`Have you given ${inr(o.total)} back to ${o.customer_name || 'the customer'}?`)) return;
+    setBusy(o.id);
+    try { await cancelFn('refund_done', { order_id: o.id }); toast('Marked refunded', 'success'); load(); }
+    catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
+  const retryAwb = async (o: Order) => {
+    setBusy(o.id);
+    try { await cancelFn('awb_cancel', { order_id: o.id }); toast(`AWB ${o.awb} cancelled at Delhivery`, 'success'); }
+    catch (e) { setNotice({ o, text: (e as Error).message, title: 'Delhivery' }); } finally { setBusy(null); load(); }
   };
   const printLabel = async (o: Order) => {
     const w = window.open('', '_blank'); // open now so the browser doesn't block it after the wait
@@ -260,6 +302,7 @@ export default function ShopOrders() {
   const shown = groups[tab];
   const todoValue = groups.todo.reduce((t, o) => t + Number(o.total), 0);
 
+  const canRefund = (o: Order) => isAdmin && o.payment_status === 'paid' && o.channel !== 'offline';
   const refundsDue = (orders ?? []).filter(refundDue).length;
 
   /** One order. */
@@ -337,6 +380,17 @@ export default function ShopOrders() {
           {withDelhivery && <p className="mt-0.5 text-[14px] text-muted">AWB <span className="font-semibold tabular-nums text-body">{o.awb}</span></p>}
           {o.logistics_issue && <p className="mt-2 rounded-[12px] bg-danger/10 p-3 text-[14px] font-semibold text-danger">Issue: {o.logistics_issue}</p>}
           {open && ship && !o.awb && !isRapido(o) && o.courier_error && <p className="mt-2 rounded-[12px] bg-danger/10 p-3 text-[14px] font-semibold text-danger">Delhivery: {o.courier_error}</p>}
+
+          {/* Cancelled: finish the courier and the refund */}
+          {cancelled(o) && o.awb && (/cancel/i.test(o.courier_status ?? '')
+            ? <p className="mt-0.5 text-[14px] text-muted">Delhivery shipment cancelled too.</p>
+            : <div className="mt-3">
+                <p className="text-[14px] font-semibold text-danger">Delhivery shipment is still active. Don’t hand over the parcel.</p>
+                <button type="button" onClick={() => retryAwb(o)} disabled={wait} className={`${BTN} mt-2 w-full border-[1.5px] border-danger text-danger`}>{wait ? 'Working…' : 'Cancel it at Delhivery'}</button>
+              </div>)}
+          {refundDue(o) && isAdmin && (o.channel === 'offline'
+            ? <button type="button" onClick={() => refundedByHand(o)} disabled={wait} className={`${BTN_MAIN} mt-4 bg-plum`}>Refunded {inr(o.total)} by hand</button>
+            : <button type="button" onClick={() => refundNow(o)} disabled={wait} className={`${BTN_MAIN} mt-4 bg-plum`}>{wait ? 'Working…' : `Refund ${inr(o.total)} now`}</button>)}
 
           {/* Abandoned checkout */}
           {abandoned(o) && isAdmin && phone && (
@@ -534,11 +588,11 @@ export default function ShopOrders() {
         )}
       </Sheet>
 
-      <Sheet open={!!notice} onClose={() => setNotice(null)} title={notice ? `Delhivery · #${notice.o.order_number}` : ''}>
+      <Sheet open={!!notice} onClose={() => setNotice(null)} title={notice ? `${notice.title ?? 'Delhivery'} · #${notice.o.order_number}` : ''}>
         {notice && (
           <div className="pb-2">
             <p className="whitespace-pre-line break-words text-[14px] leading-[1.5] text-body">{notice.text.replace(/https:\/\/\S+/g, '').replace(/Print the label:\s*\n/, '').trim()}</p>
-            {/AWB \d+/.test(notice.text) && (
+            {!notice.title && /AWB \d+/.test(notice.text) && (
               <button type="button" onClick={() => printLabel(notice.o)} className="mt-3 min-h-[50px] w-full rounded-full bg-plum text-[15px] font-bold text-white">Print label</button>
             )}
           </div>
@@ -555,13 +609,14 @@ export default function ShopOrders() {
               if (!(g >= 50 && g <= 30000)) { toast('Enter grams between 50 and 30000', 'error'); return; }
               saveWeight(form.o, g); setForm(null); return;
             }
+            if (form.kind === 'cancel') { cancelOrder(form.o, t, canRefund(form.o)); return; }
             if (form.kind === 'shipped' && !t) { toast('Enter the AWB number from the Delhivery label', 'error'); return; }
-            const cmd = form.kind === 'cancel' ? `cancel ${t}` : form.kind === 'issue' ? `issue ${t}` : form.kind === 'eta' ? `eta ${t}` : form.kind === 'rxbad' ? `rx bad ${t}` : `shipped ${t}`;
+            const cmd = form.kind === 'issue' ? `issue ${t}` : form.kind === 'eta' ? `eta ${t}` : form.kind === 'rxbad' ? `rx bad ${t}` : `shipped ${t}`;
             if ((form.kind === 'issue' || form.kind === 'eta') && !t) return;
             run(form.o, cmd.trim()); setForm(null);
           }}>
             <p className="mb-2 text-[13px] text-muted">{({
-              cancel: 'Reason (the team is alerted to refund and message the customer).',
+              cancel: 'Why is it cancelled?',
               issue: 'What went wrong? The team is alerted; the customer is not messaged.',
               eta: 'e.g. tomorrow, 28/10 or 28 Oct. The customer is told the new date.',
               rxbad: 'Reason. The team is alerted to call the customer.',
@@ -570,14 +625,18 @@ export default function ShopOrders() {
             } as const)[form.kind]}</p>
             {form.kind === 'cancel' && (
               <ul className="mb-3 list-disc space-y-1 rounded-[12px] bg-danger/10 py-3 pl-7 pr-3 text-[14px] font-semibold text-danger">
-                {form.o.payment_status === 'paid' && <li>{inr(form.o.total)} must be refunded in Razorpay. It isn’t automatic.</li>}
-                {form.o.awb && <li>Also cancel AWB {form.o.awb} in the Delhivery One app, and don’t hand over the parcel.</li>}
+                {form.o.awb && <li>Delhivery AWB {form.o.awb} is cancelled too. Don’t hand over the parcel.</li>}
+                {form.o.payment_status === 'paid' && <li>{canRefund(form.o) ? `${inr(form.o.total)} goes back to the customer, and they’re told on WhatsApp. This can’t be undone.` : form.o.channel === 'offline' ? `Give ${inr(form.o.total)} back by hand.` : `An admin has to approve the ${inr(form.o.total)} refund.`}</li>}
+                {form.o.payment_status !== 'paid' && !form.o.awb && <li>This can’t be undone.</li>}
               </ul>
             )}
             <input value={formText} onChange={(e) => setFormText(form.kind === 'shipped' ? e.target.value.trim() : e.target.value)} autoFocus aria-label="Details"
               inputMode={form.kind === 'weight' ? 'numeric' : undefined} placeholder={form.kind === 'shipped' ? 'AWB e.g. 4636091290703' : form.kind === 'weight' ? 'grams, e.g. 450' : undefined}
               className="min-h-[52px] w-full rounded-input border border-line bg-surface-alt px-4 text-[16px] outline-none focus:border-plum" />
-            <button type="submit" className={`${BTN_MAIN} mt-3 ${form.kind === 'cancel' || form.kind === 'rxbad' ? 'bg-danger' : 'bg-plum'}`}>{form.kind === 'cancel' ? 'Cancel this order' : form.kind === 'rxbad' ? 'Reject prescription' : 'Save'}</button>
+            <button type="submit" className={`${BTN_MAIN} mt-3 ${form.kind === 'cancel' || form.kind === 'rxbad' ? 'bg-danger' : 'bg-plum'}`}>{form.kind === 'cancel' ? (canRefund(form.o) ? `Cancel and refund ${inr(form.o.total)}` : 'Cancel this order') : form.kind === 'rxbad' ? 'Reject prescription' : 'Save'}</button>
+            {form.kind === 'cancel' && canRefund(form.o) && (
+              <button type="button" onClick={() => cancelOrder(form.o, formText.trim(), false)} className={`${BTN} mt-2.5 w-full border-[1.5px] border-line text-body`}>Cancel only, refund later</button>
+            )}
           </form>
         )}
       </Sheet>
