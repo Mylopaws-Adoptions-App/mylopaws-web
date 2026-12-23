@@ -39,6 +39,33 @@ async function payFn<T = any>(action: string, body: object = {}): Promise<T> {
   if (!res.ok) throw new Error(j.error ?? 'Something went wrong. Please try again.');
   return j as T;
 }
+type PickupInfo = { last_pickup_date: string | null; last_pickup_time: string | null; location: string | null; live: boolean; waiting: { order_number: number; customer_name: string | null; awb: string; label: boolean }[] };
+async function courierFn<T = any>(action: string, body: object = {}): Promise<T> {
+  const { data: { session } } = await supabase.auth.getSession();
+  const res = await fetch(fnUrl('ops-courier'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}) },
+    body: JSON.stringify({ action, ...body }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error ?? 'Something went wrong. Please try again.');
+  return j as T;
+}
+/** Next pickup days: today (before 4 pm), then the following working days (Delhivery doesn't collect on Sundays). */
+function pickupDays(): { ymd: string; label: string }[] {
+  const out: { ymd: string; label: string }[] = [];
+  const now = new Date(Date.now() + 5.5 * 3600000);
+  for (let i = 0; out.length < 3 && i < 6; i++) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + i));
+    if (d.getUTCDay() === 0) continue;
+    if (i === 0 && now.getUTCHours() >= 16) continue;
+    const ymd = d.toISOString().slice(0, 10);
+    out.push({ ymd, label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) });
+  }
+  return out;
+}
+const SLOTS = [{ v: '11:00', l: '11 am' }, { v: '13:00', l: '1 pm' }, { v: '15:00', l: '3 pm' }, { v: '17:00', l: '5 pm' }];
+const prettyPickup = (d: string | null, t: string | null) => d ? `${new Date(d + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}${t ? `, ${SLOTS.find((x) => t.startsWith(x.v))?.l ?? t.slice(0, 5)}` : ''}` : '';
 const PAY_MODES = [{ v: 'upi', l: 'UPI' }, { v: 'cash', l: 'Cash' }, { v: 'card', l: 'Card' }, { v: 'bank', l: 'Bank transfer' }];
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
 /** Offline (counter/phone) order still to be paid: it stays in To do, since the team has to collect the money. */
@@ -84,6 +111,11 @@ export default function ShopOrders() {
   const [rx, setRx] = useState<{ o: Order; files: { url: string; type: string }[] } | null>(null);
   const [form, setForm] = useState<{ o: Order; kind: 'cancel' | 'issue' | 'eta' | 'rxbad' | 'shipped' | 'weight' } | null>(null);
   const [courier, setCourier] = useState<Courier | null>(null);
+  const [pickup, setPickup] = useState<PickupInfo | null>(null);
+  const [pickupOpen, setPickupOpen] = useState(false);
+  const [pDay, setPDay] = useState('');
+  const [pSlot, setPSlot] = useState('15:00');
+  const [pBusy, setPBusy] = useState(false);
   const [notice, setNotice] = useState<{ o: Order; text: string } | null>(null);
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
@@ -127,6 +159,17 @@ export default function ShopOrders() {
     if (!ids.length) return;
     payFn<{ status: Record<string, { nudged_at: string | null; link: string | null }> }>('nudge_status', { ids }).then((r) => setNudges(r.status)).catch(() => {});
   }, [orders, isAdmin]);
+  const loadPickup = useCallback(() => { courierFn<PickupInfo>('pickup_status').then(setPickup).catch(() => {}); }, []);
+  useEffect(() => { if (courier?.on) loadPickup(); }, [courier?.on, orders, loadPickup]);
+  const bookPickup = async () => {
+    if (!pDay) { toast('Pick a day', 'error'); return; }
+    setPBusy(true);
+    try {
+      const r = await courierFn<{ date: string; time: string; note: string | null; parcels: number }>('pickup_book', { date: pDay, time: pSlot });
+      toast(r.note === 'dry_run' ? 'Delhivery is in test mode: pickup not really booked' : `Delhivery pickup booked: ${prettyPickup(r.date, r.time)}${r.note ? ` (${r.note})` : ''}`, r.note === 'dry_run' ? 'info' : 'success');
+      setPickupOpen(false); loadPickup();
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setPBusy(false); }
+  };
   const sendReminder = async (o: Order) => {
     if (!confirm(`Send ${o.customer_name || 'the customer'} a WhatsApp reminder with a payment link for order #${o.order_number} (${inr(o.total)})?`)) return;
     setBusy(o.id);
@@ -179,6 +222,17 @@ export default function ShopOrders() {
         {courier?.on && courier.live ? 'Delhivery: live · “Packed” books the courier and makes the label'
           : 'Delhivery: ship from the Delhivery One app, then tap “Shipped via Delhivery” and enter the AWB'}
       </p>
+
+      {courier?.on && pickup && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-[12px] border border-line bg-white p-3">
+          <div className="min-w-0 text-[13px]">
+            <p className="font-bold text-ink">🚚 Delhivery pickup{pickup.last_pickup_date && pickup.last_pickup_date >= new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) ? `: ${prettyPickup(pickup.last_pickup_date, pickup.last_pickup_time)}` : ': none booked'}</p>
+            <p className="text-muted">{pickup.waiting.length ? `${pickup.waiting.length} parcel${pickup.waiting.length > 1 ? 's' : ''} waiting: ${pickup.waiting.map((w) => '#' + w.order_number).join(', ')}` : 'No parcels waiting for Delhivery'}</p>
+          </div>
+          <button type="button" onClick={() => { setPDay(pickupDays()[0]?.ymd ?? ''); setPickupOpen(true); }}
+            className="shrink-0 rounded-full bg-plum px-4 py-2 text-[13px] font-bold text-white">Schedule pickup</button>
+        </div>
+      )}
 
       <div className="mt-3"><Segmented value={tab} onChange={(v) => setTab(v as typeof tab)} options={[
         { value: 'todo', label: `To do (${groups.todo.length})` },
@@ -340,6 +394,29 @@ export default function ShopOrders() {
             <p className="text-[12px] text-muted">Check the pet’s name, the medicine and the vet’s signature. Links expire in an hour.</p>
           </div>
         ) : <p className="pb-4 text-[14px] text-muted">No file found for this order.</p>)}
+      </Sheet>
+
+      <Sheet open={pickupOpen} onClose={() => setPickupOpen(false)} title="Schedule Delhivery pickup">
+        <div className="pb-2">
+          <p className="mb-3 text-[13px] text-muted">Delhivery comes to {pickup?.location ?? 'the store'} and collects every labelled parcel{pickup?.waiting.length ? ` (${pickup.waiting.length} waiting now)` : ''}. Keep the parcels at the counter with labels stuck on.</p>
+          <p className="mb-1.5 text-[13px] font-semibold text-ink">Day</p>
+          <div className="flex flex-wrap gap-2">
+            {pickupDays().map((d) => (
+              <button key={d.ymd} type="button" onClick={() => setPDay(d.ymd)}
+                className={`min-h-[44px] rounded-full border-[1.5px] px-4 text-[14px] font-bold ${pDay === d.ymd ? 'border-plum bg-plum text-white' : 'border-line text-body'}`}>{d.label}</button>
+            ))}
+          </div>
+          <p className="mb-1.5 mt-4 text-[13px] font-semibold text-ink">Time (from)</p>
+          <div className="flex flex-wrap gap-2">
+            {SLOTS.map((t) => (
+              <button key={t.v} type="button" onClick={() => setPSlot(t.v)}
+                className={`min-h-[44px] rounded-full border-[1.5px] px-4 text-[14px] font-bold ${pSlot === t.v ? 'border-plum bg-plum text-white' : 'border-line text-body'}`}>{t.l}</button>
+            ))}
+          </div>
+          <button type="button" onClick={bookPickup} disabled={pBusy || !pDay}
+            className="mt-5 min-h-[50px] w-full rounded-full bg-plum text-[15px] font-bold text-white disabled:opacity-60">{pBusy ? 'Booking…' : 'Book pickup'}</button>
+          <p className="mt-2 text-[11px] text-muted">One pickup a day covers all parcels. If a pickup is already booked for that day, Delhivery keeps that one.</p>
+        </div>
       </Sheet>
 
       <Sheet open={!!payFor} onClose={() => setPayFor(null)} title={payFor ? `Mark paid · #${payFor.order_number} · ${inr(payFor.total)}` : ''}>
