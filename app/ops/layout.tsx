@@ -72,10 +72,10 @@ export default function OpsLayout({ children }: { children: React.ReactNode }) {
   return (
     <OpsCtx.Provider value={{ session, me: staff }}>
       <header className="sticky top-0 z-30 bg-plum text-white">
-        <div className="mx-auto flex max-w-2xl items-center px-5 py-3">
+        <div className="mx-auto flex max-w-2xl items-center px-5 py-1">
           <span className="text-[17px] font-bold">Mylopaws Ops</span>
           <button onClick={() => supabase.auth.signOut().then(() => location.assign('/ops/login'))}
-            className="ml-auto text-[14px] font-semibold text-white/70 hover:text-white">Log out</button>
+            className="-mr-3 ml-auto min-h-[44px] px-3 text-[14px] font-semibold text-white/80 hover:text-white">Log out</button>
         </div>
       </header>
       {/* Bottom-nav clearance for every ops screen; screens with their own fixed action bars lift

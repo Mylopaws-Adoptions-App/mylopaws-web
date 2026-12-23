@@ -60,3 +60,20 @@ export const MoreIcon = (p: P) => (
 export const ChatIcon = (p: P) => (
   <svg {...svg(p)}><path d="M4 5h16v11H9l-5 4V5z" /><path d="M8 9.5h8M8 12.5h5" /></svg>
 );
+
+// ── Ops shop icons ──
+export const PhoneIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M6.5 4h3l1.5 4-2 1.5a11 11 0 005.5 5.5l1.5-2 4 1.5v3a2 2 0 01-2.2 2A16 16 0 014.500 6.200 2 2 0 016.500 4z" /></svg>
+);
+export const PinIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M12 21s-6.500-5.700-6.500-11a6.500 6.500 0 0113 0c0 5.300-6.500 11-6.500 11z" /><circle cx="12" cy="10" r="2.300" /></svg>
+);
+export const TruckIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M3 6.500h11v10H3z" /><path d="M14 10h3.800l3.200 3.200v3.300h-7z" /><circle cx="7.500" cy="17.500" r="1.800" /><circle cx="17" cy="17.500" r="1.800" /></svg>
+);
+export const PrinterIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M7 8V4h10v4" /><path d="M7 17H4.500V8h15v9H17" /><path d="M7 14h10v6H7z" /></svg>
+);
+export const RefreshIcon = (p: P) => (
+  <svg {...svg(p)}><path d="M20 11a8 8 0 00-14.300-4L4 9" /><path d="M4 4.500V9h4.500" /><path d="M4 13a8 8 0 0014.300 4L20 15" /><path d="M20 19.500V15h-4.500" /></svg>
+);
