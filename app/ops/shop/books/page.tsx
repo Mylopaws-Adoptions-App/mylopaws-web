@@ -100,7 +100,7 @@ export default function BooksSummary() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-6 pt-4">
-      <Link href="/ops/shop" className="text-[13px] font-semibold text-plum">← Shop orders</Link>
+      <Link href="/ops/shop" className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-plum">← Shop orders</Link>
       <h1 className="mt-1 text-[22px] font-bold text-ink">Books summary</h1>
       <p className="text-[13px] text-muted">One weekly invoice to “{CUSTOMER}” in Shy Zoho Books, for every paid order of the week (website, app, WhatsApp, offline).</p>
 
@@ -108,7 +108,7 @@ export default function BooksSummary() {
       <div className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {!weeks ? <LoadingState label="Loading weeks…" /> : weeks.map((w) => (
           <button key={w.week_start} type="button" onClick={() => setSel(w.week_start)}
-            className={`shrink-0 rounded-[12px] border px-3 py-2 text-left ${sel === w.week_start ? 'border-plum bg-plum-soft' : 'border-line bg-white'}`}>
+            className={`shrink-0 min-h-[56px] rounded-[12px] border-[1.5px] px-4 py-2.5 text-left ${sel === w.week_start ? 'border-plum bg-plum-soft' : 'border-line bg-white'}`}>
             <span className="block text-[13px] font-bold text-ink">{range(w.week_start)}</span>
             <span className="block text-[12px] text-muted">{w.orders} orders · {inr(w.total)}</span>
             <span className={`mt-0.5 block text-[11px] font-bold ${w.invoiced ? 'text-success' : w.orders ? 'text-amber-600' : 'text-muted'}`}>
@@ -130,7 +130,7 @@ export default function BooksSummary() {
                   {new Date(wk.invoiced.invoiced_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}{wk.invoiced.invoiced_by ? ` by ${wk.invoiced.invoiced_by}` : ''} · {inr(wk.invoiced.total)}
                   {wk.changed_after_invoice ? ` → now ${inr(wk.orders_total)}. Fix the Books invoice (or add a credit note), then mark invoiced again.` : ''}
                 </p>
-                <button type="button" onClick={unlock} disabled={busy} className="mt-1 text-[12px] font-semibold text-plum">Undo invoiced</button>
+                <button type="button" onClick={unlock} disabled={busy} className="mt-2 min-h-[44px] rounded-full border-[1.5px] border-plum px-4 text-[14px] font-bold text-plum">Undo invoiced</button>
               </div>
             )}
             {!weekOver && <p className="mt-2 rounded-[12px] bg-amber-50 p-3 text-[13px] text-amber-700">This week is still running. Invoice it after Sunday.</p>}
@@ -158,7 +158,7 @@ export default function BooksSummary() {
                   <div className="mt-1 flex items-center justify-between gap-3 text-[12px]">
                     <span className="text-muted">{l.qty} × {inr(l.rate)}</span>
                     <button type="button" onClick={() => { setSkuFor(l); setSku(l.books_sku ?? ''); setItemName(l.books_item_name ?? ''); }}
-                      className={`font-semibold ${l.books_sku ? 'text-success' : 'text-amber-600'}`}>
+                      className={`min-h-[44px] rounded-full border-[1.5px] px-4 text-[14px] font-bold ${l.books_sku ? 'border-success text-success' : 'border-amber-500 text-amber-700'}`}>
                       {l.books_sku ? `SKU ${l.books_sku} ✎` : 'Set SKU'}
                     </button>
                   </div>
@@ -194,7 +194,7 @@ export default function BooksSummary() {
               </p>
             </div>
 
-            <button type="button" onClick={() => setShowOrders((v) => !v)} className="mt-5 text-[13px] font-semibold text-plum">
+            <button type="button" onClick={() => setShowOrders((v) => !v)} className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-full border-[1.5px] border-line text-[15px] font-bold text-plum">
               {showOrders ? 'Hide' : 'Show'} the {wk.orders.length} orders
             </button>
             {showOrders && (

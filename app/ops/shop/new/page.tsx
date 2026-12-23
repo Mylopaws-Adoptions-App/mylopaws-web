@@ -90,7 +90,7 @@ export default function NewOfflineOrder() {
 
   return (
     <div className="mx-auto max-w-2xl px-4 pb-28 pt-4">
-      <Link href="/ops/shop" className="text-[13px] font-semibold text-plum">← Shop orders</Link>
+      <Link href="/ops/shop" className="inline-flex min-h-[44px] items-center text-[15px] font-bold text-plum">← Shop orders</Link>
       <h1 className="mt-1 text-[22px] font-bold text-ink">New offline order</h1>
       <p className="text-[13px] text-muted">For counter or phone sales. The customer gets their invoice on WhatsApp, and the order joins the weekly Books summary.</p>
 
@@ -122,13 +122,13 @@ export default function NewOfflineOrder() {
             <div key={l.handle} className="rounded-[12px] border border-line bg-white p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-[14px] font-semibold text-ink">{l.title}{l.rx && <span className="ml-1 rounded-full bg-danger/10 px-2 text-[11px] font-bold text-danger">Rx</span>}</p>
-                <button type="button" onClick={() => remove(l.handle)} className="text-[13px] font-semibold text-danger" aria-label={`Remove ${l.title}`}>Remove</button>
+                <button type="button" onClick={() => remove(l.handle)} className="min-h-[44px] rounded-full border-[1.5px] border-danger px-4 text-[14px] font-bold text-danger" aria-label={`Remove ${l.title}`}>Remove</button>
               </div>
               <div className="mt-2 flex items-center gap-3">
                 <div className="flex items-center rounded-full border border-line">
-                  <button type="button" onClick={() => setLine(l.handle, { qty: Math.max(1, l.qty - 1) })} className="h-10 w-10 text-[18px] font-bold text-plum" aria-label="Less">−</button>
+                  <button type="button" onClick={() => setLine(l.handle, { qty: Math.max(1, l.qty - 1) })} className="h-12 w-12 text-[22px] font-bold text-plum" aria-label="Less">−</button>
                   <span className="w-8 text-center text-[15px] font-bold">{l.qty}</span>
-                  <button type="button" onClick={() => setLine(l.handle, { qty: Math.min(200, l.qty + 1) })} className="h-10 w-10 text-[18px] font-bold text-plum" aria-label="More">+</button>
+                  <button type="button" onClick={() => setLine(l.handle, { qty: Math.min(200, l.qty + 1) })} className="h-12 w-12 text-[22px] font-bold text-plum" aria-label="More">+</button>
                 </div>
                 <label className="flex items-center gap-1 text-[13px] text-muted">₹
                   <input value={l.unit} onChange={(e) => setLine(l.handle, { unit: e.target.value.replace(/[^\d.]/g, '') })} inputMode="decimal" aria-label="Price each"

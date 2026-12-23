@@ -121,12 +121,12 @@ export default function DermacareBoard() {
                   <input type="checkbox" checked={selected.has(o.id)} onChange={() => toggleSelect(o.id)} className="h-4 w-4 accent-plum" />
                   Unassigned
                 </label>
-                <button onClick={() => setPicker({ ids: [o.id], date: o.date_of_appointment })} className="min-h-[36px] rounded-full bg-plum px-4 text-[13px] font-bold text-white">Assign</button>
+                <button onClick={() => setPicker({ ids: [o.id], date: o.date_of_appointment })} className="min-h-[44px] rounded-full bg-plum px-5 text-[14px] font-bold text-white">Assign</button>
               </>
             ) : (
               <>
                 <span className="truncate text-[13px] font-semibold text-ink">👤 {staffName[o.supplier_assigned] ?? 'Assigned'}</span>
-                {reassignable && <button onClick={() => setPicker({ ids: [o.id], date: o.date_of_appointment })} className="min-h-[36px] rounded-full border-[1.5px] border-plum px-4 text-[13px] font-bold text-plum">Reassign</button>}
+                {reassignable && <button onClick={() => setPicker({ ids: [o.id], date: o.date_of_appointment })} className="min-h-[44px] rounded-full border-[1.5px] border-plum px-5 text-[14px] font-bold text-plum">Reassign</button>}
               </>
             )}
           </div>
@@ -189,7 +189,7 @@ export default function DermacareBoard() {
         <Portal>
           <div className="fixed bottom-[calc(56px+env(safe-area-inset-bottom))] left-1/2 z-30 w-full max-w-2xl -translate-x-1/2 border-t border-line bg-white px-5 pb-3 pt-3">
             <div className="flex items-center gap-3">
-              <button onClick={() => setSelected(new Set())} className="text-[13px] font-semibold text-muted">Clear</button>
+              <button onClick={() => setSelected(new Set())} className="min-h-[52px] px-3 text-[15px] font-semibold text-muted">Clear</button>
               <button onClick={() => setPicker({ ids: Array.from(selected), date: selectedList[0]?.date_of_appointment ?? todayISO() })}
                 className="flex min-h-[52px] flex-1 items-center justify-center rounded-btn bg-plum text-[15px] font-bold text-white">
                 Assign {selected.size} job{selected.size === 1 ? '' : 's'} to a groomer

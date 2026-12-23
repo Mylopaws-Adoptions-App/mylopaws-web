@@ -86,7 +86,7 @@ export default function Chats() {
   if (open) {
     return (
       <div className="mx-auto flex max-w-2xl flex-col px-4 pt-3" style={{ paddingBottom: `calc(${OPS_NAV_OFFSET} + 150px)` }}>
-        <button type="button" onClick={() => setOpen(null)} className="self-start text-[13px] font-semibold text-plum">← All chats</button>
+        <button type="button" onClick={() => setOpen(null)} className="self-start inline-flex min-h-[44px] items-center text-[15px] font-bold text-plum">← All chats</button>
         {!th ? <LoadingState label="Loading chat…" /> : (
           <>
             <div className="mt-1 flex items-start justify-between gap-3">
@@ -94,12 +94,12 @@ export default function Chats() {
                 <h1 className="truncate text-[20px] font-bold text-ink">{th.name || `+91 ${th.phone}`}</h1>
                 <p className="text-[12px] text-muted">+91 {th.phone} · {th.in_window ? `can reply freely until ${time(th.window_ends!)}` : 'outside 24 h window: replies go as the update template'}</p>
               </div>
-              <a href={`tel:+91${th.phone}`} className="shrink-0 rounded-full border-[1.5px] border-plum px-3 py-1.5 text-[13px] font-bold text-plum">📞 Call</a>
+              <a href={`tel:+91${th.phone}`} className="flex min-h-[44px] shrink-0 items-center rounded-full border-[1.5px] border-plum px-4 text-[14px] font-bold text-plum">📞 Call</a>
             </div>
 
             <div className={`mt-3 flex items-center justify-between gap-3 rounded-[12px] p-3 text-[13px] ${th.human ? 'bg-amber-50 text-amber-800' : 'bg-success/10 text-success'}`}>
               <span className="font-semibold">{th.human ? `👤 ${th.taken_by ? th.taken_by + ' has' : 'A person has'} the chat. The bot is paused.` : '🤖 The bot is replying.'}</span>
-              <button type="button" disabled={busy} onClick={() => setPaused(!th.human)} className="shrink-0 rounded-full bg-white px-3 py-1.5 font-bold text-plum shadow-sm">
+              <button type="button" disabled={busy} onClick={() => setPaused(!th.human)} className="min-h-[44px] shrink-0 rounded-full bg-white px-4 text-[14px] font-bold text-plum shadow-sm">
                 {th.human ? 'Hand back to bot' : 'Take over'}
               </button>
             </div>
@@ -107,7 +107,7 @@ export default function Chats() {
             {(th.orders.length > 0 || th.basket.length > 0) && (
               <div className="mt-2 flex flex-wrap gap-2 text-[12px]">
                 {th.orders.map((o) => (
-                  <Link key={o.order_number} href="/ops/shop" className="rounded-full bg-surface-alt px-2.5 py-1 text-body">
+                  <Link key={o.order_number} href="/ops/shop" className="inline-flex min-h-[36px] items-center rounded-full bg-surface-alt px-3 text-[13px] text-body">
                     #{o.order_number} · {inr(o.total)} · {o.payment_status === 'paid' ? (o.delivery_status ?? 'paid').replace(/_/g, ' ') : o.payment_status}
                   </Link>
                 ))}

@@ -203,7 +203,7 @@ export default function DermacareJob() {
         )}
         {err && <p className="text-center text-[13px] font-medium text-danger">{err}</p>}
         {isAdmin && active && (
-          <button onClick={() => setCancelOpen(true)} className="w-full py-2 text-center text-[14px] font-bold text-danger">Cancel Booking</button>
+          <button onClick={() => setCancelOpen(true)} className="min-h-[48px] w-full text-center text-[15px] font-bold text-danger">Cancel Booking</button>
         )}
       </div>
 

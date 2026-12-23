@@ -209,13 +209,13 @@ export default function ShopOrders() {
     <div className="mx-auto max-w-2xl px-4 pb-6 pt-4">
       <div className="flex items-baseline justify-between">
         <h1 className="text-[22px] font-bold text-ink">Shop orders</h1>
-        <button type="button" onClick={load} className="text-[13px] font-semibold text-plum">Refresh</button>
+        <button type="button" onClick={load} className="min-h-[44px] rounded-full border-[1.5px] border-line px-4 text-[14px] font-bold text-plum">↻ Refresh</button>
       </div>
       <p className="text-[13px] text-muted">{groups.todo.length} to fulfil · {inr(todoValue)} · all channels</p>
       {isAdmin && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <Link href="/ops/shop/new" className="flex min-h-[44px] items-center justify-center rounded-full bg-plum text-[14px] font-bold text-white">+ Offline order</Link>
-          <Link href="/ops/shop/books" className="flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-plum text-[14px] font-bold text-plum">Books summary</Link>
+          <Link href="/ops/shop/new" className="flex min-h-[52px] items-center justify-center rounded-full bg-plum text-[15px] font-bold text-white">+ Offline order</Link>
+          <Link href="/ops/shop/books" className="flex min-h-[52px] items-center justify-center rounded-full border-[1.5px] border-plum text-[15px] font-bold text-plum">Books summary</Link>
         </div>
       )}
       <p className="mt-1 text-[12px] font-semibold text-plum">
@@ -224,13 +224,13 @@ export default function ShopOrders() {
       </p>
 
       {courier?.on && pickup && (
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-[12px] border border-line bg-white p-3">
-          <div className="min-w-0 text-[13px]">
+        <div className="mt-3 rounded-[14px] border border-line bg-white p-4">
+          <div className="min-w-0 text-[14px]">
             <p className="font-bold text-ink">🚚 Delhivery pickup{pickup.last_pickup_date && pickup.last_pickup_date >= new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10) ? `: ${prettyPickup(pickup.last_pickup_date, pickup.last_pickup_time)}` : ': none booked'}</p>
             <p className="text-muted">{pickup.waiting.length ? `${pickup.waiting.length} parcel${pickup.waiting.length > 1 ? 's' : ''} waiting: ${pickup.waiting.map((w) => '#' + w.order_number).join(', ')}` : 'No parcels waiting for Delhivery'}</p>
           </div>
           <button type="button" onClick={() => { setPDay(pickupDays()[0]?.ymd ?? ''); setPickupOpen(true); }}
-            className="shrink-0 rounded-full bg-plum px-4 py-2 text-[13px] font-bold text-white">Schedule pickup</button>
+            className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-plum text-[15px] font-bold text-white">🚚 Schedule pickup</button>
         </div>
       )}
 
@@ -240,7 +240,7 @@ export default function ShopOrders() {
         { value: 'done', label: 'Done' },
       ]} /></div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search order #, name or phone" aria-label="Search orders"
-        className="mt-3 min-h-[44px] w-full rounded-input border border-line bg-surface-alt px-4 text-[14px] outline-none focus:border-plum" />
+        className="mt-3 min-h-[48px] w-full rounded-input border border-line bg-surface-alt px-4 text-[15px] outline-none focus:border-plum" />
 
       {err ? <p className="mt-6 text-center text-[14px] text-danger">{err}</p>
         : !orders ? <LoadingState label="Loading shop orders…" />
@@ -256,12 +256,12 @@ export default function ShopOrders() {
                 <article key={o.id} className="overflow-hidden rounded-[14px] border border-line bg-white">
                   <div className="p-4">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className={`rounded-full border-[1.5px] px-2.5 py-0.5 text-[11px] font-bold ${paid ? 'border-success text-success' : 'border-amber-500 text-amber-600'}`}>{paid ? 'Paid' : o.payment_status === 'failed' ? 'Payment failed' : 'Not paid'}</span>
-                      <span className="rounded-full bg-surface-alt px-2.5 py-0.5 text-[11px] font-semibold text-body">{CHANNEL[o.channel ?? ''] ?? o.channel ?? 'Website'}</span>
-                      {isPickup(o) && <span className="rounded-full bg-plum-soft px-2.5 py-0.5 text-[11px] font-bold text-plum">STORE PICKUP</span>}
-                      {o.rx_status === 'received' && <span className="rounded-full bg-danger/10 px-2.5 py-0.5 text-[11px] font-bold text-danger">Rx to check</span>}
-                      {o.rx_status === 'verified' && <span className="rounded-full bg-success/10 px-2.5 py-0.5 text-[11px] font-bold text-success">Rx ✓</span>}
-                      {o.rx_status === 'rejected' && <span className="rounded-full bg-danger/10 px-2.5 py-0.5 text-[11px] font-bold text-danger">Rx rejected</span>}
+                      <span className={`rounded-full border-[1.5px] px-3 py-1 text-[12px] font-bold ${paid ? 'border-success text-success' : 'border-amber-500 text-amber-600'}`}>{paid ? 'Paid' : o.payment_status === 'failed' ? 'Payment failed' : 'Not paid'}</span>
+                      <span className="rounded-full bg-surface-alt px-3 py-1 text-[12px] font-semibold text-body">{CHANNEL[o.channel ?? ''] ?? o.channel ?? 'Website'}</span>
+                      {isPickup(o) && <span className="rounded-full bg-plum-soft px-3 py-1 text-[12px] font-bold text-plum">STORE PICKUP</span>}
+                      {o.rx_status === 'received' && <span className="rounded-full bg-danger/10 px-3 py-1 text-[12px] font-bold text-danger">Rx to check</span>}
+                      {o.rx_status === 'verified' && <span className="rounded-full bg-success/10 px-3 py-1 text-[12px] font-bold text-success">Rx ✓</span>}
+                      {o.rx_status === 'rejected' && <span className="rounded-full bg-danger/10 px-3 py-1 text-[12px] font-bold text-danger">Rx rejected</span>}
                     </div>
                     <div className="mt-2 flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -289,25 +289,27 @@ export default function ShopOrders() {
                     {o.logistics_issue && <p className="mt-1 text-[12px] font-semibold text-danger">Issue: {o.logistics_issue}</p>}
                     {!isPickup(o) && o.awb && (
                       <p className="mt-1 text-[12px] text-body">
-                        Delhivery AWB <span className="font-bold">{o.awb}</span>{o.courier_status ? ` · ${o.courier_status}` : ''} ·{' '}
-                        <a href={o.tracking_url || trackUrl(o.awb)} target="_blank" rel="noreferrer" className="font-semibold text-plum">Track</a>
+                        Delhivery AWB <span className="font-bold">{o.awb}</span>{o.courier_status ? ` · ${o.courier_status}` : ''}
+                        <a href={o.tracking_url || trackUrl(o.awb)} target="_blank" rel="noreferrer" className="mt-2 flex min-h-[44px] w-full items-center justify-center rounded-full border-[1.5px] border-plum text-[14px] font-bold text-plum">📦 Track parcel</a>
                       </p>
                     )}
                     {!isPickup(o) && !o.awb && !isRapido(o) && o.courier_error && !closed(o) && <p className="mt-1 text-[12px] font-semibold text-danger">Delhivery: {o.courier_error}</p>}
                     {!isPickup(o) && !o.awb && !isRapido(o) && !closed(o) && paid && <p className="mt-1 text-[12px] text-muted">Parcel weight: {o.weight_g ?? courier?.default_weight_g ?? 500} g{o.weight_g ? '' : ' (default)'}</p>}
                     <p className="mt-1 text-[12px] font-semibold text-plum">Now: {closed(o) ? (o.delivery_status === 'delivered' ? (isPickup(o) ? 'collected' : 'delivered') : 'cancelled') : delivered(o) ? `${isPickup(o) ? 'collected' : 'delivered'} · payment due` : String(o.delivery_status ?? 'processing').replace(/_/g, ' ')}{!isPickup(o) && isRapido(o) ? ' · by Rapido' : ''}</p>
                     {!isPickup(o) && !o.awb && !closed(o) && !delivered(o) && (paid || offlineDue(o)) && !['shipped', 'out_for_delivery'].includes(String(o.delivery_status)) && (
-                      <div className="mt-2 flex items-center gap-2 text-[13px]">
-                        <span className="text-muted">Deliver by</span>
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[13px] font-semibold text-muted">Deliver by</p>
+                        <div className="grid grid-cols-2 gap-2">
                         {(['delhivery', 'rapido'] as const).map((k) => {
                           const on = k === 'rapido' ? isRapido(o) : !isRapido(o);
                           return (
                             <button key={k} type="button" disabled={busy === o.id || on} onClick={() => run(o, k)}
-                              className={`min-h-[36px] rounded-full border-[1.5px] px-3 font-bold ${on ? 'border-plum bg-plum text-white' : 'border-line text-body'}`}>
+                              className={`min-h-[48px] rounded-full border-[1.5px] text-[15px] font-bold ${on ? 'border-plum bg-plum text-white' : 'border-line text-body'}`}>
                               {k === 'rapido' ? 'Rapido' : 'Delhivery'}
                             </button>
                           );
                         })}
+                        </div>
                       </div>
                     )}
 
@@ -319,11 +321,11 @@ export default function ShopOrders() {
                         </p>
                         <div className="mt-2 grid grid-cols-2 gap-2">
                           <button type="button" onClick={() => sendReminder(o)} disabled={busy === o.id}
-                            className="min-h-[44px] rounded-full bg-plum text-[13px] font-bold text-white disabled:opacity-60">
+                            className="min-h-[48px] rounded-full bg-plum text-[14px] font-bold text-white disabled:opacity-60">
                             {busy === o.id ? 'Sending…' : nudges[o.id]?.nudged_at ? 'Send again' : 'Send pay reminder'}
                           </button>
                           <a href={`https://wa.me/91${phone}?text=${encodeURIComponent(`Hi${o.customer_name ? ' ' + o.customer_name.split(' ')[0] : ''}, this is Mylopaws. Your order #${o.order_number} (${inr(o.total)}) is saved but the payment didn't go through.${nudges[o.id]?.link ? ` You can pay here: ${nudges[o.id]!.link}` : ''} Can we help?`)}`}
-                            target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center justify-center rounded-full border-[1.5px] border-plum text-[13px] font-bold text-plum">
+                            target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center rounded-full border-[1.5px] border-plum text-[14px] font-bold text-plum">
                             💬 WhatsApp myself
                           </a>
                         </div>
@@ -331,7 +333,7 @@ export default function ShopOrders() {
                     )}
                     {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
                       <button type="button" onClick={() => setPayFor(o)} disabled={busy === o.id}
-                        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-success text-[15px] font-bold text-white disabled:opacity-60">
+                        className="mt-3 flex min-h-[52px] w-full items-center justify-center rounded-full bg-success text-[16px] font-bold text-white disabled:opacity-60">
                         {busy === o.id ? 'Updating…' : `Mark paid · ${inr(o.total)}`}
                       </button>
                     )}
@@ -347,36 +349,36 @@ export default function ShopOrders() {
                       <div className="mt-3 space-y-2">
                         {o.prescription_id && (o.rx_status === 'received' || o.rx_status === 'rejected') && (
                           <>
-                            <button type="button" onClick={() => openRx(o)} disabled={busy === o.id} className="flex min-h-[46px] w-full items-center justify-center rounded-full border-[1.5px] border-plum text-[14px] font-bold text-plum">View prescription</button>
+                            <button type="button" onClick={() => openRx(o)} disabled={busy === o.id} className="flex min-h-[48px] w-full items-center justify-center rounded-full border-[1.5px] border-plum text-[15px] font-bold text-plum">View prescription</button>
                             <div className="grid grid-cols-2 gap-2">
-                              <button type="button" onClick={() => run(o, 'rx ok')} disabled={busy === o.id} className="min-h-[46px] rounded-full bg-success text-[14px] font-bold text-white">Rx valid ✓</button>
-                              <button type="button" onClick={() => { setForm({ o, kind: 'rxbad' }); setFormText(''); }} className="min-h-[46px] rounded-full border-[1.5px] border-danger text-[14px] font-bold text-danger">Reject Rx</button>
+                              <button type="button" onClick={() => run(o, 'rx ok')} disabled={busy === o.id} className="min-h-[48px] rounded-full bg-success text-[15px] font-bold text-white">Rx valid ✓</button>
+                              <button type="button" onClick={() => { setForm({ o, kind: 'rxbad' }); setFormText(''); }} className="min-h-[48px] rounded-full border-[1.5px] border-danger text-[15px] font-bold text-danger">Reject Rx</button>
                             </div>
                           </>
                         )}
                         {n && (
                           <button type="button" onClick={() => run(o, n.cmd)} disabled={busy === o.id}
-                            className="flex min-h-[48px] w-full items-center justify-center rounded-full bg-plum text-[15px] font-bold text-white disabled:opacity-60">
+                            className="flex min-h-[54px] w-full items-center justify-center rounded-full bg-plum text-[16px] font-bold text-white disabled:opacity-60">
                             {busy === o.id ? 'Updating…' : n.label}
                           </button>
                         )}
-                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 pt-1 text-[13px] font-semibold">
-                          {!isPickup(o) && o.awb && (o.label_path || courier?.live) && <button type="button" onClick={() => printLabel(o)} disabled={busy === o.id} className="text-plum">Print label</button>}
-                          {!isPickup(o) && !o.awb && !isRapido(o) && <button type="button" onClick={() => { setForm({ o, kind: 'weight' }); setFormText(String(o.weight_g ?? courier?.default_weight_g ?? 500)); }} className="text-plum">Set weight</button>}
-                          {!isPickup(o) && !o.awb && !isRapido(o) && paid && n?.cmd !== '__shipped' && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="text-plum">Shipped via Delhivery</button>}
-                          {!isPickup(o) && <button type="button" onClick={() => { setForm({ o, kind: 'eta' }); setFormText('tomorrow'); }} className="text-plum">Set date</button>}
-                          <button type="button" onClick={() => { setForm({ o, kind: 'issue' }); setFormText(''); }} className="text-plum">Report issue</button>
-                          <button type="button" onClick={() => { setForm({ o, kind: 'cancel' }); setFormText(''); }} className="text-danger">Cancel order</button>
+                        <div className="grid grid-cols-2 gap-2 pt-1 text-[14px] font-bold">
+                          {!isPickup(o) && o.awb && (o.label_path || courier?.live) && <button type="button" onClick={() => printLabel(o)} disabled={busy === o.id} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-plum">Print label</button>}
+                          {!isPickup(o) && !o.awb && !isRapido(o) && <button type="button" onClick={() => { setForm({ o, kind: 'weight' }); setFormText(String(o.weight_g ?? courier?.default_weight_g ?? 500)); }} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-plum">Set weight</button>}
+                          {!isPickup(o) && !o.awb && !isRapido(o) && paid && n?.cmd !== '__shipped' && <button type="button" onClick={() => { setForm({ o, kind: 'shipped' }); setFormText(''); }} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-plum">Shipped via Delhivery</button>}
+                          {!isPickup(o) && <button type="button" onClick={() => { setForm({ o, kind: 'eta' }); setFormText('tomorrow'); }} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-plum">Set date</button>}
+                          <button type="button" onClick={() => { setForm({ o, kind: 'issue' }); setFormText(''); }} className="min-h-[48px] rounded-full border-[1.5px] border-plum text-plum">Report issue</button>
+                          <button type="button" onClick={() => { setForm({ o, kind: 'cancel' }); setFormText(''); }} className="col-span-2 min-h-[44px] text-[14px] font-semibold text-danger">Cancel order</button>
                         </div>
                       </div>
                     )}
                   </div>
                   {/* Split action bar: Call | Navigate */}
                   <div className="grid grid-cols-2 border-t border-line">
-                    {phone ? <a href={`tel:+91${phone}`} className="flex min-h-[48px] items-center justify-center gap-1 text-[14px] font-bold text-plum">📞 Call</a> : <span />}
+                    {phone ? <a href={`tel:+91${phone}`} className="flex min-h-[54px] items-center justify-center gap-1 text-[15px] font-bold text-plum">📞 Call</a> : <span />}
                     {!isPickup(o) && addr
-                      ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center gap-1 bg-plum text-[14px] font-bold text-white">▲ Navigate</a>
-                      : phone ? <a href={`https://wa.me/91${phone}?text=${encodeURIComponent(`Hi${o.customer_name ? ' ' + o.customer_name.split(' ')[0] : ''}, this is Mylopaws about your order #${o.order_number}.`)}`} target="_blank" rel="noreferrer" className="flex min-h-[48px] items-center justify-center gap-1 bg-plum text-[14px] font-bold text-white">💬 WhatsApp</a> : <span />}
+                      ? <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`} target="_blank" rel="noreferrer" className="flex min-h-[54px] items-center justify-center gap-1 bg-plum text-[15px] font-bold text-white">▲ Navigate</a>
+                      : phone ? <a href={`https://wa.me/91${phone}?text=${encodeURIComponent(`Hi${o.customer_name ? ' ' + o.customer_name.split(' ')[0] : ''}, this is Mylopaws about your order #${o.order_number}.`)}`} target="_blank" rel="noreferrer" className="flex min-h-[54px] items-center justify-center gap-1 bg-plum text-[15px] font-bold text-white">💬 WhatsApp</a> : <span />}
                   </div>
                 </article>
               );
