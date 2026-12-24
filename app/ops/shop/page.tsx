@@ -82,6 +82,9 @@ const isDigital = (o: Order) => o.fulfilment === 'digital';
 const isPickup = (o: Order) => o.fulfilment === 'pickup';
 /** Offline (counter/phone) order still to be paid: it stays in To do, since the team has to collect the money. */
 const offlineDue = (o: Order) => o.channel === 'offline' && o.payment_status === 'pending';
+/** Not paid yet and going by Delhivery: it ships as Cash on Delivery for the full total. */
+const isCod = (o: Order) => offlineDue(o) && !isPickup(o) && !isDigital(o) && !isRapido(o);
+const needsAddress = (o: Order) => o.fulfilment === 'delivery' && !(o.shipping_address?.pincode ?? o.pincode);
 const cancelled = (o: Order) => o.delivery_status === 'cancelled' || ['cancelled', 'cancel_requested'].includes(o.status);
 /** Finished: delivered/cancelled, except an offline order delivered before payment, which stays open until it is paid. */
 const closed = (o: Order) => cancelled(o) || ((o.delivery_status === 'delivered' || o.status === 'completed') && !offlineDue(o));
@@ -111,11 +114,13 @@ function trail(o: Order): { stops: string[]; done: number } {
 function nowLine(o: Order, p: PickupInfo | null): string {
   const ds = o.delivery_status ?? 'processing';
   if (cancelled(o)) return refundDue(o) ? `Cancelled. ${inr(o.total)} still has to go back to the customer.` : 'Cancelled.';
+  if (delivered(o) && isCod(o) && o.awb) return `Delivered. Delhivery collected ${inr(o.total)}. Tap Mark paid once it reaches your bank.`;
   if (delivered(o)) return offlineDue(o) ? `${isPickup(o) ? 'Collected' : 'Delivered'}. Collect ${inr(o.total)}, then tap Mark paid.` : isPickup(o) ? 'Collected.' : 'Delivered.';
   if (isDigital(o)) return 'E-book only. It goes out automatically, nothing to pack.';
   if (o.rx_status === 'received') return 'Check the prescription before packing.';
   if (o.rx_status === 'rejected') return 'Prescription rejected. Call the customer, then cancel.';
-  if (ds === 'processing') return o.logistics_acked_at ? 'Pack the items above.' : 'New order. Accept it to start.';
+  if (needsAddress(o)) return 'Add the delivery address to send this order.';
+  if (ds === 'processing') return o.logistics_acked_at ? `Pack the items above.${isCod(o) ? ` Delhivery collects ${inr(o.total)} at the door.` : ''}` : 'New order. Accept it to start.';
   if (isPickup(o)) return 'Ready at the counter. The customer has been told.';
   if (isRapido(o)) return ds === 'packed' ? 'Packed. Book the Rapido, then hand it over.' : 'With the Rapido rider.';
   if (o.awb && ds === 'out_for_delivery') return 'Out for delivery with Delhivery.';
@@ -124,7 +129,7 @@ function nowLine(o: Order, p: PickupInfo | null): string {
     return p?.last_pickup_date && p.last_pickup_date >= today ? `Stick the label on. Delhivery collects ${prettyPickup(p.last_pickup_date, p.last_pickup_time)}.` : 'Stick the label on, then schedule a pickup.';
   }
   if (o.awb) return `On the way with Delhivery${o.courier_status ? ` (${o.courier_status.toLowerCase()})` : ''}. This updates by itself.`;
-  if (ds === 'packed') return o.payment_status !== 'paid' ? 'Packed. Mark it paid for Delhivery, or send by Rapido.' : 'Packed. Next: book the courier.';
+  if (ds === 'packed') return o.payment_status !== 'paid' ? `Packed. Next: book Delhivery COD for ${inr(o.total)}.` : 'Packed. Next: book the courier.';
   return 'On the way.';
 }
 const day = (ymd: string) => new Date(ymd + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -137,14 +142,15 @@ function next(o: Order, c: Courier | null): { cmd: string; label: string } | nul
   if (o.rx_status === 'rejected') return null;
   const ds = o.delivery_status ?? 'processing';
   const rapido = isRapido(o);
-  // Delhivery API books + labels on "packed"; it ships paid orders only
+  if (needsAddress(o)) return null;
+  // Delhivery API books + labels on "packed"; unpaid offline orders go as COD through ops-courier
   const auto = !!(c?.on && c.live) && !rapido && o.payment_status === 'paid';
   if (!o.logistics_acked_at && ds === 'processing') return { cmd: 'ok', label: 'Accept order' };
+  if (isCod(o) && c?.on && c.live && ['processing', 'packed'].includes(ds)) return { cmd: '__cod', label: `Packed · book COD ${inr(o.total)}` };
   if (ds === 'processing') return { cmd: 'packed', label: isPickup(o) ? 'Packed · tell customer to collect' : auto ? 'Packed · book Delhivery + label' : 'Mark packed' };
   if (isPickup(o)) return { cmd: 'delivered', label: 'Mark collected' };
   if (rapido) return ds === 'packed' ? { cmd: 'out', label: 'Sent via Rapido' } : { cmd: 'delivered', label: 'Mark delivered' };
   if (ds === 'packed') {
-    if (o.payment_status !== 'paid') return null; // Delhivery needs payment first: Mark paid, or switch to Rapido
     return auto ? { cmd: 'packed', label: 'Book Delhivery + label' } : { cmd: '__shipped', label: 'Shipped via Delhivery' };
   }
   return { cmd: 'delivered', label: 'Mark delivered' };
@@ -171,6 +177,8 @@ export default function ShopOrders() {
   const [notice, setNotice] = useState<{ o: Order; text: string; title?: string } | null>(null);
   const [formText, setFormText] = useState('');
   const [err, setErr] = useState('');
+  const [addrFor, setAddrFor] = useState<Order | null>(null);
+  const [addr, setAddr] = useState({ line1: '', landmark: '', city: '', state: '', pincode: '', fee: '' });
   const [payFor, setPayFor] = useState<Order | null>(null);
   const [nudges, setNudges] = useState<Record<string, { nudged_at: string | null; link: string | null }>>({});
   const { me } = useStaff();
@@ -181,7 +189,39 @@ export default function ShopOrders() {
   }, []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
 
+  /** Book Delhivery as Cash on Delivery, then move the order to shipped (which sends the customer the tracking link). */
+  const bookCod = async (o: Order) => {
+    if (!confirm(`Book Delhivery COD for #${o.order_number}? They collect ${inr(o.total)} in cash or UPI from ${o.customer_name || 'the customer'}.`)) return;
+    setBusy(o.id);
+    try {
+      const r = await courierFn<{ awb: string; cod: number; label: boolean; pickup: { date?: string; note?: string } | null }>('cod_ship', { order_id: o.id });
+      const lines = [`✓ Delhivery COD booked. AWB ${r.awb}, collect ${inr(r.cod)}.`];
+      if (r.pickup?.date) lines.push(`✓ Pickup ${day(r.pickup.date)}`); else if (r.pickup?.note) lines.push('✗ No pickup booked. Tap Schedule pickup.');
+      try { const m = await shopFn<{ reply: string }>('ops_command', { order_number: o.order_number, command: 'shipped' }); lines.push(/customer told/i.test(m.reply) ? '✓ Customer told on WhatsApp' : '• ' + m.reply.split('\n')[0]); }
+      catch (e) { lines.push(`✗ Customer not told: ${(e as Error).message}`); }
+      lines.push(r.label ? 'Next: print the label.' : 'The label isn’t ready yet. Try Print label in a minute.');
+      setNotice({ o: { ...o, awb: r.awb }, text: lines.join('\n'), title: 'COD booked' });
+    } catch (e) { setNotice({ o, text: (e as Error).message, title: 'Delhivery COD' }); } finally { setBusy(null); load(); loadPickup(); }
+  };
+  const openAddress = (o: Order) => {
+    const a = o.shipping_address ?? {};
+    const has = o.fulfilment === 'delivery' && !needsAddress(o);
+    setAddr({ line1: has ? a.line1 ?? a.address ?? '' : '', landmark: has ? a.landmark ?? '' : '', city: has ? a.city ?? '' : '', state: has ? a.state ?? '' : '', pincode: has ? a.pincode ?? o.pincode ?? '' : '', fee: String(o.delivery_fee ?? 0) });
+    setAddrFor(o);
+  };
+  const saveAddress = async () => {
+    const o = addrFor; if (!o) return;
+    setBusy(o.id);
+    try {
+      const r = await courierFn<{ total: number; cod_ok: boolean; why: string | null }>('order_address', { order_id: o.id, line1: addr.line1, landmark: addr.landmark, city: addr.city, state: addr.state, pincode: addr.pincode, delivery_fee: addr.fee === '' ? null : Number(addr.fee) });
+      setAddrFor(null);
+      if (r.cod_ok) toast(`Saved. Collect ${inr(r.total)}`, 'success');
+      else setNotice({ o, text: `Address saved, but Delhivery COD may not work here: ${r.why}. You can send it by Rapido, or take payment first.`, title: 'Address saved' });
+      load();
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setBusy(null); }
+  };
   const run = async (o: Order, command: string) => {
+    if (command === '__cod') { bookCod(o); return; }
     if (command === '__shipped') { setForm({ o, kind: 'shipped' }); setFormText(''); return; }
     setBusy(o.id);
     try {
@@ -334,7 +374,7 @@ export default function ShopOrders() {
             </div>
             <div className="shrink-0 text-right">
               <p className="text-[19px] font-bold leading-tight tabular-nums text-ink">{inr(o.total)}</p>
-              <span className={`mt-1.5 inline-block rounded-full border-[1.5px] px-2.5 py-0.5 text-[13px] font-bold ${refundDue(o) ? 'border-danger text-danger' : paid ? 'border-success text-success' : 'border-amber-500 text-amber-700'}`}>{refundDue(o) ? 'Refund due' : paid ? 'Paid' : o.payment_status === 'failed' ? 'Payment failed' : 'Not paid'}</span>
+              <span className={`mt-1.5 inline-block rounded-full border-[1.5px] px-2.5 py-0.5 text-[13px] font-bold ${refundDue(o) ? 'border-danger text-danger' : paid ? 'border-success text-success' : 'border-amber-500 text-amber-700'}`}>{refundDue(o) ? 'Refund due' : paid ? 'Paid' : o.payment_status === 'failed' ? 'Payment failed' : isCod(o) && !cancelled(o) ? 'COD' : 'Not paid'}</span>
             </div>
           </div>
 
@@ -400,8 +440,12 @@ export default function ShopOrders() {
             </div>
           )}
 
+          {offlineDue(o) && !closed(o) && !delivered(o) && !o.awb && ship && isAdmin && (
+            <button type="button" onClick={() => openAddress(o)} disabled={wait} className={needsAddress(o) ? `${BTN_MAIN} mt-4 bg-plum` : `${small} mt-4 w-full`}>{needsAddress(o) ? 'Add delivery address' : 'Edit address or amount'}</button>
+          )}
           {!paid && !closed(o) && o.channel === 'offline' && isAdmin && (
-            <button type="button" onClick={() => setPayFor(o)} disabled={wait} className={`${BTN_MAIN} mt-4 bg-success`}>{wait ? 'Updating…' : `Mark paid · ${inr(o.total)}`}</button>
+            <button type="button" onClick={() => { if (o.awb && !delivered(o) && !confirm(`Delhivery will still ask for ${inr(o.total)} at the door. Mark it paid anyway?`)) return; setPayFor(o); }} disabled={wait}
+              className={isCod(o) && !delivered(o) ? `${BTN} mt-2.5 w-full border-[1.5px] border-success text-success` : `${BTN_MAIN} mt-4 bg-success`}>{wait ? 'Updating…' : `Mark paid · ${inr(o.total)}`}</button>
           )}
 
           {canChoose && (
@@ -592,10 +636,26 @@ export default function ShopOrders() {
         {notice && (
           <div className="pb-2">
             <p className="whitespace-pre-line break-words text-[14px] leading-[1.5] text-body">{notice.text.replace(/https:\/\/\S+/g, '').replace(/Print the label:\s*\n/, '').trim()}</p>
-            {!notice.title && /AWB \d+/.test(notice.text) && (
+            {(!notice.title || notice.title === 'COD booked') && /AWB \d+/.test(notice.text) && (
               <button type="button" onClick={() => printLabel(notice.o)} className="mt-3 min-h-[50px] w-full rounded-full bg-plum text-[15px] font-bold text-white">Print label</button>
             )}
           </div>
+        )}
+      </Sheet>
+
+      <Sheet open={!!addrFor} onClose={() => setAddrFor(null)} title={addrFor ? `Delivery address · #${addrFor.order_number}` : ''}>
+        {addrFor && (
+          <form className="space-y-3 pb-2" onSubmit={(e) => { e.preventDefault(); saveAddress(); }}>
+            {([['line1', 'Flat, building, street, area', 'street-address'], ['landmark', 'Landmark (optional)', 'off'], ['pincode', 'Pincode', 'postal-code'], ['city', 'City', 'address-level2'], ['state', 'State', 'address-level1'], ['fee', 'Delivery charge in ₹ (0 if free)', 'off']] as const).map(([k, l, ac]) => (
+              <label key={k} className="block">
+                <span className="mb-1 block text-[14px] font-semibold text-body">{l}</span>
+                <input value={addr[k]} onChange={(e) => setAddr({ ...addr, [k]: e.target.value })} autoComplete={ac} inputMode={k === 'pincode' ? 'numeric' : k === 'fee' ? 'decimal' : undefined}
+                  className="min-h-[50px] w-full rounded-input border border-line bg-surface-alt px-4 text-[16px] outline-none focus:border-plum" />
+              </label>
+            ))}
+            <p className="text-[15px] font-bold text-ink">Delhivery collects {inr(Number(addrFor.total) - Number(addrFor.delivery_fee ?? 0) + (Number(addr.fee) || 0))}</p>
+            <button type="submit" disabled={busy === addrFor.id} className={`${BTN_MAIN} bg-plum`}>{busy === addrFor.id ? 'Saving…' : 'Save address'}</button>
+          </form>
         )}
       </Sheet>
 

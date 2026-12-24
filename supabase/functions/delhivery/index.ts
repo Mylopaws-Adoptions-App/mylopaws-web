@@ -9,6 +9,7 @@
  *   {event:'track'}                      sweep open shipments, move delivery_status forward
  *   {event:'pickup', date, time, count}  book (or re-book) a pickup for a chosen day and time (Ops "Schedule pickup")
  * Secret: DELHIVERY_TOKEN. Settings: app_config.delhivery_settings (mode 'dry_run' | 'live').
+ * COD: an offline order that is not paid yet ships as Cash on Delivery for its full total. Every other order must be paid.
  * dry_run never creates shipments or pickups; it logs the exact payload to webhook_debug.
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -62,16 +63,19 @@ function nextWorkday(ymd: string): string {
 
 // ── serviceability ─────────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function serviceable(st: any, pin: string): Promise<{ ok: boolean; why?: string; raw?: unknown }> {
+async function serviceable(st: any, pin: string, cod = false): Promise<{ ok: boolean; why?: string; raw?: unknown }> {
   const b = await dl(st, 'GET', `/c/api/pin-codes/json/?filter_codes=${encodeURIComponent(pin)}`);
   const pc = b?.delivery_codes?.[0]?.postal_code;
   if (!pc) return { ok: false, why: `pincode ${pin} not serviceable by Delhivery` };
   if (String(pc.pre_paid ?? 'Y').toUpperCase() !== 'Y') return { ok: false, why: `pincode ${pin}: prepaid delivery not available`, raw: pc };
+  if (cod && String(pc.cod ?? 'N').toUpperCase() !== 'Y') return { ok: false, why: `pincode ${pin}: cash on delivery not available`, raw: pc };
   if (pc.remarks && /embargo/i.test(String(pc.remarks))) return { ok: false, why: `pincode ${pin} is under embargo`, raw: pc };
   return { ok: true, raw: { district: pc.district, state: pc.state_code, remarks: pc.remarks } };
 }
 
 // ── shipment payload ───────────────────────────────────────────
+// deno-lint-ignore no-explicit-any
+const isCod = (o: any) => o.channel === 'offline' && o.payment_status === 'pending';
 // deno-lint-ignore no-explicit-any
 function buildShipment(st: any, o: any, inv: any) {
   const a = (o.shipping_address ?? {}) as Record<string, string>;
@@ -92,8 +96,8 @@ function buildShipment(st: any, o: any, inv: any) {
     country: 'India',
     phone,
     order: `MYL-${o.order_number}`,
-    payment_mode: 'Prepaid',
-    cod_amount: '0',
+    payment_mode: isCod(o) ? 'COD' : 'Prepaid',
+    cod_amount: isCod(o) ? String(Number(o.total)) : '0',
     total_amount: String(Number(o.total)),
     order_date: String(o.paid_at ?? o.created_at).slice(0, 19).replace('T', ' '),
     products_desc: desc,
@@ -178,13 +182,15 @@ async function bookPickup(st: any, date: string, time: string, count: number): P
 }
 
 // ── ship one order ─────────────────────────────────────────────
-const COLS = 'id, order_number, customer_name, customer_phone, items, total, shipping_address, pincode, fulfilment, payment_status, delivery_status, paid_at, created_at, courier, awb, label_path, weight_g';
+const COLS = 'id, order_number, customer_name, customer_phone, items, total, shipping_address, pincode, fulfilment, channel, status, payment_status, delivery_status, paid_at, created_at, courier, awb, label_path, weight_g';
 
 // deno-lint-ignore no-explicit-any
 async function ship(st: any, orderId: string): Promise<any> {
   const { data: o } = await db.from('shop_orders').select(COLS).eq('id', orderId).maybeSingle();
   if (!o) return { ok: false, error: 'order_not_found' };
-  if (o.payment_status !== 'paid') return { ok: false, error: 'not_paid' };
+  if (o.payment_status !== 'paid' && !isCod(o)) return { ok: false, error: 'not_paid' };
+  if (o.delivery_status === 'cancelled' || ['cancelled', 'cancel_requested'].includes(o.status)) return { ok: false, error: 'order_cancelled' };
+  if (isCod(o) && !(Number(o.total) > 0)) return { ok: false, error: 'cod_amount_missing' };
   if (o.fulfilment === 'pickup') return { ok: false, error: 'store_pickup_order' };
   if (o.awb) {
     // already shipped: just hand back the label
@@ -210,7 +216,7 @@ async function ship(st: any, orderId: string): Promise<any> {
     return { ok: false, dry_run: true, reason: !token() ? 'no DELHIVERY_TOKEN yet' : 'mode is dry_run', serviceable: svc, payload };
   }
 
-  const svc = await serviceable(st, s.pin);
+  const svc = await serviceable(st, s.pin, isCod(o));
   if (!svc.ok) {
     await db.from('shop_orders').update({ courier_error: svc.why }).eq('id', o.id);
     return { ok: false, error: 'not_serviceable', why: svc.why };
@@ -230,12 +236,12 @@ async function ship(st: any, orderId: string): Promise<any> {
   await db.from('shop_orders').update({
     courier: 'delhivery', awb, courier_status: 'Manifested', courier_error: null, tracking_url: trackUrl(awb), updated_at: now,
   }).eq('id', o.id);
-  await db.from('order_events').insert({ order_id: o.id, order_number: o.order_number, actor: 'delhivery', action: 'manifested', detail: { awb } }).then(() => {}, () => {});
+  await db.from('order_events').insert({ order_id: o.id, order_number: o.order_number, actor: 'delhivery', action: 'manifested', detail: { awb, mode: s.payment_mode, cod: Number(s.cod_amount) } }).then(() => {}, () => {});
 
   let label = { path: '', url: '' }; let labelErr = '';
   try { label = await fetchLabel(st, { ...o, awb }); } catch (e) { labelErr = String((e as Error).message).slice(0, 200); }
   const pickup = await ensurePickup(st);
-  return { ok: true, awb, tracking_url: trackUrl(awb), label_url: label.url, label_error: labelErr || undefined, pickup };
+  return { ok: true, awb, cod: isCod(o) ? Number(o.total) : 0, tracking_url: trackUrl(awb), label_url: label.url, label_error: labelErr || undefined, pickup };
 }
 
 // ── tracking sweep ─────────────────────────────────────────────
@@ -283,7 +289,7 @@ Deno.serve(async (req: Request) => {
       if (token()) { try { probe = await serviceable(st, '560102'); } catch (e) { probe = String((e as Error).message); } }
       return j({ mode: st.mode, env: st.env, pickup_location: st.pickup_location, label_size: st.label_size, token: !!token(), probe_560102: probe, last_pickup_date: st.last_pickup_date });
     }
-    if (ev.event === 'check') return j(token() ? await serviceable(st, String(ev.pincode ?? '')) : { error: 'no token' });
+    if (ev.event === 'check') return j(token() ? await serviceable(st, String(ev.pincode ?? ''), ev.cod === true) : { error: 'no token' });
     if (ev.event === 'ship') return j(await ship(st, String(ev.order_id)));
     if (ev.event === 'label') {
       const { data: o } = await db.from('shop_orders').select(COLS).eq('id', String(ev.order_id)).maybeSingle();
