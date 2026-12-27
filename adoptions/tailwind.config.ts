@@ -3,13 +3,13 @@ export default {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}', './lib/**/*.ts'],
   theme: {
     extend: {
-      colors: {
-        plum: { DEFAULT: '#6B1A47', dark: '#4E1335', tint: '#E7D3DF', soft: '#F5E9F0' },
-        mint: '#A5EBE3', butter: '#F8DE64', success: '#1F9D55', danger: '#E5484D',
-        ink: '#111111', body: '#333333', muted: '#6B6B6B', line: '#E5E5E5', alt: '#F7F7F7',
+      colors: { // mylopaws.com brand kit
+        plum: { DEFAULT: '#681947', dark: '#4a1032', tint: '#f0dbe6', soft: '#f8eef3' },
+        mint: '#a4eae6', butter: '#fee46b', success: '#1fbf79', danger: '#c93238',
+        ink: '#1e1420', body: '#33283a', muted: '#6c6271', line: '#ebe4e9', alt: '#faf6f8',
       },
-      fontFamily: { sans: ['Poppins', 'Montserrat', 'system-ui', 'sans-serif'] },
-      borderRadius: { btn: '28px', card: '16px', input: '12px', sheet: '24px' },
+      fontFamily: { sans: ['var(--font-mont)', 'Montserrat', 'Segoe UI', 'system-ui', 'sans-serif'] },
+      borderRadius: { btn: '10px', card: '22px', input: '10px', sheet: '22px' },
       boxShadow: { card: '0 2px 12px rgba(17,17,17,0.06)' },
     },
   },

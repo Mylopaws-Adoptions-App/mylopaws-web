@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { track } from '@vercel/analytics';
 import SignIn from '@/components/SignIn';
 import { Button, Loading, Panel, Problem, Shell } from '@/components/ui';
-import { linkBtn } from '@/lib/styles';
 import { useMe } from '@/components/useMe';
 import { caption, day, QUESTIONS, type Mine } from '@/lib/pets';
 import { dropPhotos } from '@/lib/photos';
@@ -36,15 +35,15 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
     } catch { setErr('We couldn’t make that image. Please try again.'); } finally { setBusy(''); }
   };
   const save = (b: Blob, name: string) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-  const soft = `${linkBtn} border-[1.5px] border-plum bg-white text-plum`;
+  const soft = 'btn btn-ghost btn-full';
   if (p.listed === 'blocked') return <Shell title={p.name} onBack={() => router.push('/mine')}><Problem>This page was taken down by the Mylopaws team because it broke the adoption rules.</Problem><Button kind="danger" busy={!!busy} onClick={remove}>Delete {p.name}’s details</Button></Shell>;
   return (
-    <Shell title={isNew ? 'Wohoo! It’s live.' : p.name} sub={isNew ? `Now share ${p.name}’s page everywhere.` : done ? 'Adopted' : p.status === 'on_hold' ? 'On hold: new requests are paused' : `${p.views} ${p.views === 1 ? 'visit' : 'visits'} so far`} onBack={() => router.push('/mine')}>
+    <Shell eyebrow="Your pet" title={isNew ? <>Wohoo! <em>It’s live.</em></> : p.name} sub={isNew ? `Now share ${p.name}’s page everywhere.` : done ? 'Adopted' : p.status === 'on_hold' ? 'On hold: new requests are paused' : `${p.views} ${p.views === 1 ? 'visit' : 'visits'} so far`} onBack={() => router.push('/mine')}>
       <Problem>{err}</Problem>
-      {said && <p role="status" className="mb-4 rounded-input bg-mint px-4 py-3 text-[14px] font-semibold text-ink">{said}</p>}
-      <img src={card(done ? 'gotcha' : 'square')} alt={done ? `${p.name}’s Gotcha Day card` : `${p.name}’s poster`} width={1080} height={done ? 1350 : 1080} className="mb-5 h-auto w-full rounded-card bg-butter" />
+      {said && <p role="status" className="notice ok mb-4 font-semibold">{said}</p>}
+      <img src={card(done ? 'gotcha' : 'square')} alt={done ? `${p.name}’s Gotcha Day card` : `${p.name}’s poster`} width={1080} height={done ? 1350 : 1080} className="mx-auto mb-6 h-auto w-full max-w-[460px] rounded-card bg-butter" />
       <div className="space-y-3">
-        <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} onClick={() => track('shared', { by: 'rescuer', to: 'whatsapp' })} className={`${linkBtn} bg-plum text-white`}>Share on WhatsApp</a>
+        <a href={`https://wa.me/?text=${encodeURIComponent(text)}`} onClick={() => track('shared', { by: 'rescuer', to: 'whatsapp' })} className="btn btn-primary btn-full">Share on WhatsApp</a>
         <button type="button" disabled={!!busy} onClick={() => image(done ? 'gotcha' : 'story')} className={soft}>{busy === 'story' || busy === 'gotcha' ? 'Making the image…' : done ? 'Get the Gotcha Day card' : 'Get the Instagram Story'}</button>
         {!done && <button type="button" disabled={!!busy} onClick={() => image('square')} className={soft}>{busy === 'square' ? 'Making the image…' : 'Get the poster image'}</button>}
         <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`} target="_blank" rel="noopener" onClick={() => track('shared', { by: 'rescuer', to: 'facebook' })} className={soft}>Share on Facebook</a>
@@ -52,12 +51,12 @@ export default function Manage({ params }: { params: Promise<{ id: string }> }) 
       </div>
       {!done && <p className="mt-4 text-[14px] leading-relaxed">On Facebook, use your own profile and rescue groups. Marketplace and buy-and-sell groups remove adoption posts.</p>}
       {!done && <p className="mt-3 rounded-input bg-plum-soft px-4 py-3 text-[14px] leading-relaxed">{p.listed === 'approved' ? `${p.name} is also on the public list on our home page.` : p.listed === 'declined' ? `${p.name} isn’t on the public list, but the link works for anyone you send it to.` : `The link works now. ${p.name} joins the public list once the Mylopaws team has checked the page.`}</p>}
-      <h2 className="mb-3 mt-9 text-[20px] font-bold text-ink">Requests{asks?.length ? ` (${asks.length})` : ''}</h2>
+      <h2 className="mb-3 mt-9 text-[24px] font-extrabold text-ink">Requests{asks?.length ? ` (${asks.length})` : ''}</h2>
       {!asks ? (err ? <Button kind="secondary" onClick={loadAsks}>Load requests again</Button> : <Loading />) : !asks.length ? <p className="text-[15px]">Nobody has asked yet. Try sharing the page in two or three groups today.</p>
         : <ul className="space-y-4">{asks.map((a) => <li key={a.id} className="rounded-card border border-line p-4"><p className="text-[17px] font-bold text-ink">{a.name}</p><p className="text-[14px]">{[a.area, day(a.created_at)].filter(Boolean).join(' · ')}</p>
           <dl className="mt-3 space-y-2 text-[14px]">{QUESTIONS.filter((q) => a.answers[q.id]).map((q) => <div key={q.id}><dt>{q.q.replace('{n}', p.name)}</dt><dd className="font-bold text-ink">{String(a.answers[q.id])}</dd></div>)}</dl>
-          <div className="mt-4 flex gap-3"><a href={`tel:${a.phone}`} className={soft}>Call</a><a href={`https://wa.me/${a.phone.slice(1)}?text=${encodeURIComponent(`Hi ${a.name}, thank you for asking about ${p.name}.`)}`} className={`${linkBtn} bg-plum text-white`}>WhatsApp</a></div></li>)}</ul>}
-      <h2 className="mb-3 mt-9 text-[20px] font-bold text-ink">Manage</h2>
+          <div className="mt-4 flex gap-3"><a href={`tel:${a.phone}`} className={soft}>Call</a><a href={`https://wa.me/${a.phone.slice(1)}?text=${encodeURIComponent(`Hi ${a.name}, thank you for asking about ${p.name}.`)}`} className="btn btn-primary btn-full">WhatsApp</a></div></li>)}</ul>}
+      <h2 className="mb-3 mt-9 text-[24px] font-extrabold text-ink">Manage</h2>
       <div className="space-y-3">
         {done ? <Button kind="secondary" busy={busy === 'available'} onClick={() => status('available')}>{p.name} needs a home again</Button> : <>
           <Button onClick={() => setAsk('adopted')}>{p.name} got adopted!</Button>

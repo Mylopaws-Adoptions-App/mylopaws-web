@@ -5,3 +5,4 @@ Rescuers add a pet, get a page and share images; adopters answer five questions,
 - Browsers never touch the tables; everything goes through the `adopt_*` functions.
 - Approvals and reports: mylopaws.app/ops/adoptions (admins).
 - `LIVE` in `lib/site.ts` stays false until launch, which keeps Google out.
+- Look: the mylopaws.com format (Montserrat, brand kit, header, footer). The top of `app/globals.css` is copied from mylopaws-com; do not use the Poppins app style here.

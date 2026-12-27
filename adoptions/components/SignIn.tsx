@@ -35,7 +35,7 @@ export default function SignIn() {
   return (
     <>
         <form onSubmit={submit} noValidate>
-          <h2 className="mb-1 text-[20px] font-bold text-ink">{step === 'phone' ? 'Your mobile number' : 'Enter the code'}</h2>
+          <h2 className="mb-1 text-[24px] font-extrabold text-ink">{step === 'phone' ? 'Your mobile number' : 'Enter the code'}</h2>
           <p className="mb-5 text-[15px]">{step === 'phone' ? 'We’ll text you a one-time code. Use the number that’s on your WhatsApp, because adopters will write to you there.' : <>Sent to +91 {phone}. <button type="button" className="min-h-[44px] font-semibold text-plum underline" onClick={() => { setStep('phone'); setErr(''); }}>Change number</button></>}</p>
           {step === 'phone'
             ? <Field key="p" label="Mobile number (+91)" type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="98765 43210" maxLength={18} value={phone} onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setPhone((d.length > 10 ? d.replace(/^(91|0)/, '') : d).slice(0, 10)); setErr(''); }} />

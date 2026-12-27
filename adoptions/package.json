@@ -4,7 +4,7 @@
   "private": true,
   "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
   "dependencies": {
-    "@fontsource/poppins": "^5.0.0",
+    "@fontsource/montserrat": "^5.0.0",
     "@supabase/supabase-js": "^2.45.0",
     "@vercel/analytics": "^2.0.1",
     "next": "^15.5.28",

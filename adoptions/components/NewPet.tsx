@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { track } from '@vercel/analytics';
 import { photo, textProblem, TRAITS, writeUp, type Draft, type Mine, type Yn } from '@/lib/pets';
@@ -15,7 +15,7 @@ type Pic = { key: string; src: string; path?: string; blob?: Blob };
 const EMPTY: Draft = { name: '', species: null, sex: null, age_months: null, breed: '', size: null, city: 'Bengaluru', area: '', vaccinated: 'unsure', dewormed: 'unsure', sterilised: 'unsure', kids: 'unsure', dogs: 'unsure', cats: 'unsure', health_note: '', traits: [], met: '' };
 const YN: { id: Yn; label: string }[] = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }, { id: 'unsure', label: 'Not sure' }];
 const KEY = 'adopt-draft';
-const HEAD = [['Who are we helping?', 'Clear, bright photos matter most.'], ['A few basics', 'Your best guess is fine.'], ['Health and home', 'Say “Not sure” if you don’t know. Honest pages work better.'], ['What are they like?', 'Pick up to five. We’ll write the story from these.'], ['Your post', 'Change any word you like.'], ['Almost there', 'So adopters can reach you.']];
+const HEAD: [ReactNode, string][] = [[<>Who are we <em>helping?</em></>, 'Clear, bright photos matter most.'], [<>A few <em>basics</em></>, 'Your best guess is fine.'], [<>Health and <em>home</em></>, 'Say “Not sure” if you don’t know. Honest pages work better.'], [<>What are they <em>like?</em></>, 'Pick up to five. We’ll write the story from these.'], [<>Your <em>post</em></>, 'Change any word you like.'], [<>Almost <em>there</em></>, 'So adopters can reach you.']];
 
 export default function NewPet() {
   const router = useRouter(), editId = useSearchParams().get('edit');
@@ -86,10 +86,10 @@ export default function NewPet() {
   const last = step === 5 || (step === 4 && !!uid && !!me?.rescuer);
   const foot = step === 5 && !uid ? undefined : <Button busy={!!busy} onClick={step === 5 ? publish : next}>{busy && busy !== 'photos' ? busy : last ? (editId ? 'Save changes' : 'Create the page') : 'Next'}</Button>;
   return (
-    <Shell title={HEAD[step][0]} sub={HEAD[step][1]} onBack={onBack} footer={foot}>
+    <Shell eyebrow={editId ? 'Edit your pet' : `Add a pet · Step ${Math.min(step, 4) + 1} of 5`} title={HEAD[step][0]} sub={HEAD[step][1]} onBack={onBack} footer={foot}>
       <Steps at={Math.min(step, 4)} of={5} />
       {step === 0 && <>
-        <p className="mb-1.5 text-[14px] font-medium">Photos (1 to 5). The first one goes on the poster.</p>
+        <p className="legend">Photos (1 to 5). The first one goes on the poster.</p>
         <ul className="mb-5 grid grid-cols-3 gap-3">
           {pics.map((p, i) => <li key={p.key} className={`relative aspect-[4/5] overflow-hidden rounded-input bg-alt ${i === 0 ? 'ring-[3px] ring-plum' : ''}`}>
             <button type="button" aria-label={i ? `Make photo ${i + 1} the main photo` : 'Main photo'} disabled={!i} onClick={() => setPics([p, ...pics.filter((x) => x !== p)])} className="h-full w-full"><img src={p.src} alt="" className="h-full w-full object-cover" /></button>
@@ -108,27 +108,26 @@ export default function NewPet() {
         <Chips label="Months or years?" options={[{ id: 'm', label: 'Months' }, { id: 'y', label: 'Years' }]} value={unit} onChange={setUnit} />
         <Field label="Breed (optional)" value={d.breed ?? ''} maxLength={60} placeholder="Indie, Labrador mix…" onChange={(e) => set('breed', e.target.value)} />
         <Chips label="Size when grown (optional)" options={[{ id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'large', label: 'Large' }]} value={d.size} onChange={(v) => set('size', d.size === v ? null : v)} />
-        <Field label="Area in Bengaluru" value={d.area ?? ''} maxLength={60} placeholder="HSR Layout" onChange={(e) => set('area', e.target.value)} />
-        <p className="-mt-2 text-[13px] text-muted">The area only. Never add your full address. We’re open in Bengaluru for now.</p>
+        <Field label="Area in Bengaluru" value={d.area ?? ''} maxLength={60} placeholder="HSR Layout" hint="The area only, never your full address. We’re open in Bengaluru for now." onChange={(e) => set('area', e.target.value)} />
       </>}
       {step === 2 && <>
         {([['vaccinated', 'Vaccinated?'], ['dewormed', 'Dewormed?'], ['sterilised', 'Sterilised?'], ['kids', 'Good with children?'], ['dogs', 'Good with dogs?'], ['cats', 'Good with cats?']] as const).map(([k, l]) => <Chips key={k} label={l} options={YN} value={d[k]} onChange={(v) => set(k, v)} />)}
         <Area label="Anything about their health? (optional)" hint="An old injury, a skin problem, medicine they take." rows={3} maxLength={300} value={d.health_note ?? ''} onChange={(e) => set('health_note', e.target.value)} />
       </>}
       {step === 3 && <>
-        <div role="group" aria-label="Personality" className="mb-6 flex flex-wrap gap-2">{TRAITS.filter((t) => !t.only || t.only === d.species).map((t) => { const on = d.traits.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} disabled={!on && d.traits.length >= 5} onClick={() => set('traits', on ? d.traits.filter((x) => x !== t.id) : [...d.traits, t.id])} className={`min-h-[48px] rounded-full px-5 text-[15px] font-semibold disabled:text-[#8A8A8A] ${on ? 'bg-ink text-white' : 'border border-line bg-white text-body'}`}>{t.label}</button>; })}</div>
+        <div role="group" aria-label="Personality" className="mb-6 flex flex-wrap gap-2">{TRAITS.filter((t) => !t.only || t.only === d.species).map((t) => { const on = d.traits.includes(t.id); return <button key={t.id} type="button" aria-pressed={on} disabled={!on && d.traits.length >= 5} onClick={() => set('traits', on ? d.traits.filter((x) => x !== t.id) : [...d.traits, t.id])} className="chip">{t.label}</button>; })}</div>
         <Area label={`How did you meet ${d.name.trim() || 'them'}? (optional)`} hint="One or two sentences. This is the part people remember." rows={4} maxLength={500} placeholder="I found her under a parked car near Agara Lake in the rain…" value={d.met} onChange={(e) => set('met', e.target.value)} />
       </>}
       {step === 4 && <>
         <Area label="Headline" rows={2} maxLength={120} value={head} onChange={(e) => { setHead(e.target.value); setTouched(true); setErr(''); }} />
         <Area label="Story" rows={12} maxLength={1500} value={story} onChange={(e) => { setStory(e.target.value); setTouched(true); setErr(''); }} />
         {(!editId || d.traits.length > 0) && <div className="mb-6"><Button kind="secondary" onClick={() => fresh(turn + 1)}>{touched ? 'Write it again for me' : 'Try another version'}</Button></div>}
-        <p className="mb-3 text-[14px] font-medium">How the poster will look</p>
+        <p className="legend">How the poster will look</p>
         <Poster p={{ name: d.name.trim(), species: d.species ?? 'dog', breed: d.breed || null, age_months: months ?? 0, area: d.area || null, city: d.city, traits: d.traits, photos: [], headline: head, status: 'available' }} src={pics[0]?.src} />
         <div className="mt-6"><Tick checked={promise} onChange={(v) => { setPromise(v); setErr(''); }}>These details are true, I’m caring for {d.name.trim() || 'this pet'} or have the carer’s permission, and the adoption is free. I agree to the <a href="/rules" target="_blank" className="font-semibold text-plum underline">adoption rules</a>.</Tick></div>
       </>}
       {step === 5 && (!uid ? <SignIn /> : !me ? (meErr ? <><Problem>{meErr}</Problem><Button kind="secondary" onClick={load}>Try again</Button></> : <Loading />) : me.rescuer ? <p className="text-[16px]">Welcome back, {me.rescuer.name.split(' ')[0]}. {d.name.trim()}’s page is ready to create.</p> : <>
-        <Field label="Your name" autoComplete="name" maxLength={60} value={who} onChange={(e) => { setWho(e.target.value); setErr(''); }} /><p className="-mt-2 mb-4 text-[13px] text-muted">Only your first name shows on the page.</p>
+        <Field label="Your name" autoComplete="name" maxLength={60} value={who} onChange={(e) => { setWho(e.target.value); setErr(''); }} hint="Only your first name shows on the page." />
         <Field label="Rescue group or NGO (optional)" maxLength={80} value={org} onChange={(e) => setOrg(e.target.value)} /></>)}
       <Problem>{err}</Problem>
     </Shell>

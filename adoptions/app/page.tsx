@@ -1,38 +1,37 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { Paw } from '@/components/ui';
-import { linkBtn } from '@/lib/styles';
-import { age, kindOf, photo, place, type Pet } from '@/lib/pets';
+import { Footer, Header } from '@/components/Site';
+import { age, kindOf, photo, type Pet } from '@/lib/pets';
 import { read } from '@/lib/supabase';
 
-const STEPS = [['Add photos and tick what’s true', 'Age, health, habits. It takes about three minutes.'], ['We write the post', 'A short, honest and slightly funny story. Change any word you like.'], ['Share one link', 'WhatsApp, Instagram, Facebook. Adopters answer five questions before they message you.']];
+const STEPS = [['Add photos and tick what’s true', 'Age, health and habits. It takes about three minutes.'], ['We write the post', 'A short, honest and slightly funny story. Change any word you like.'], ['Share one link', 'On WhatsApp, Instagram and Facebook. Adopters answer five questions before they message you.']];
 export default async function Home({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
   const want = (await searchParams).pet, species = want === 'dog' || want === 'cat' ? want : null;
   const pets = await read<Pet[]>('adopt_list', { p_species: species }, 60).catch(() => null);
   return (
-    <div className="mx-auto min-h-screen max-w-[480px] bg-plum">
-      <header className="px-5 pb-10 pt-[calc(1rem+env(safe-area-inset-top))] text-white">
-        <div className="flex min-h-[48px] items-center justify-between"><span className="flex items-center gap-2 text-[17px] font-bold"><Paw className="h-6 w-6 text-mint" /> Mylopaws <span className="font-medium text-white/80">Adoptions</span></span>
-          <Link href="/mine" className="-mr-3 flex min-h-[48px] items-center px-3 text-[15px] font-semibold">My pets</Link></div>
-        <h1 className="mt-5 text-[34px] font-extrabold leading-[1.12] tracking-[-0.6px]">Every rescue deserves a good introduction.</h1>
-        <p className="mt-3 text-[16px] leading-relaxed text-white/90">Rescued a dog or cat in Bengaluru? Make them a page and share it anywhere. Free for rescuers, free for families.</p>
-        <Link href="/new" className={`${linkBtn} mt-6 bg-butter text-ink`}>Find a rescue a home</Link>
-      </header>
-      <main className="-mt-4 rounded-t-sheet bg-white px-5 pb-14 pt-7">
-        <div className="mb-4 flex items-center justify-between gap-2"><h2 className="text-[20px] font-bold text-ink">Looking for a family in Bengaluru</h2></div>
-        <nav aria-label="Filter pets" className="mb-5 flex gap-2">{([[null, 'All'], ['dog', 'Dogs'], ['cat', 'Cats']] as const).map(([k, l]) => <Link key={l} href={k ? `/?pet=${k}` : '/'} scroll={false} aria-current={species === k ? 'page' : undefined} className={`flex min-h-[48px] items-center rounded-full px-5 text-[15px] font-semibold ${species === k ? 'bg-ink text-white' : 'border border-line text-body'}`}>{l}</Link>)}</nav>
-        {pets === null ? <p role="alert" className="rounded-input bg-[#FDECEC] px-4 py-3 text-[14px] font-medium text-[#A8232A]">We couldn’t load the pets just now. Please refresh the page.</p>
-          : pets.length ? <ul className="grid grid-cols-2 gap-3">{pets.map((p) => (
-            <li key={p.slug}><Link href={`/p/${p.slug}`} className="block overflow-hidden rounded-card bg-butter shadow-card transition active:scale-[0.98]">
-              <span className="relative block aspect-[4/5]"><Image src={photo(p.photos[0])} alt="" fill sizes="(max-width:480px) 50vw, 220px" className="object-cover" /></span>
-              <span className="block px-3 py-3"><span className="block truncate text-[17px] font-bold text-ink">{p.name}</span><span className="block truncate text-[13px] font-medium text-ink">{age(p.age_months)} · {kindOf(p)}</span><span className="block truncate text-[13px] text-ink">{place(p)}</span></span>
+    <><Header /><main>
+      <section className="page-hero" style={{ ['--acc' as string]: 'var(--mint)', ['--acc-50' as string]: 'var(--mint-50)' }}><div className="wrap split">
+        <div><div className="eyebrow">Mylopaws Adoptions · Bengaluru</div><h1>Every rescue deserves a <em>good introduction.</em></h1>
+          <p className="lead">Rescued a dog or cat? Make them a page and share it anywhere. Free for rescuers, free for families.</p>
+          <div className="btn-row mt-7"><Link href="/new" className="btn btn-primary">Find a rescue a home</Link><a href="#pets" className="btn btn-ghost">Meet the pets</a></div></div>
+        <div className="slot"><Image src="/hero.webp" alt="A dog and a black cat looking up at a treat" fill priority sizes="(max-width: 860px) 100vw, 600px" /><span className="slot-cap relative text-white">Somebody’s best friend is waiting.</span></div>
+      </div></section>
+      <section className="section tight" id="pets"><div className="wrap">
+        <div className="eyebrow">Looking for a family</div><h2>Meet your <em>next pawchild.</em></h2>
+        <nav aria-label="Filter pets" className="mb-7 mt-6 flex gap-2">{([[null, 'All'], ['dog', 'Dogs'], ['cat', 'Cats']] as const).map(([k, l]) => <Link key={l} href={k ? `/?pet=${k}#pets` : '/#pets'} scroll={false} aria-current={species === k ? 'page' : undefined} className={`chip plain inline-flex items-center ${species === k ? '!border-plum !bg-plum !text-white' : ''}`}>{l}</Link>)}</nav>
+        {pets === null ? <p role="alert" className="notice err">We couldn’t load the pets just now. Please refresh the page.</p>
+          : pets.length ? <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">{pets.map((p) => (
+            <li key={p.slug}><Link href={`/p/${p.slug}`} className="card !gap-0 !p-2 md:!p-3">
+              <span className="relative block aspect-[4/5] overflow-hidden rounded-[16px] bg-alt"><Image src={photo(p.photos[0])} alt="" fill sizes="(max-width:760px) 50vw, 300px" className="object-cover" /></span>
+              <span className="block px-2 pb-2 pt-3"><span className="block truncate text-[19px] font-extrabold tracking-[-0.02em] text-ink">{p.name}</span><span className="block truncate text-[14px] text-muted">{age(p.age_months)} · {kindOf(p)}</span><span className="tag b mt-2 max-w-full !normal-case !tracking-normal"><span className="truncate">{p.area ?? p.city}</span></span></span>
             </Link></li>))}</ul>
-          : <div className="rounded-card bg-plum-soft px-5 pb-6 pt-5 text-center"><Image src="/people.webp" alt="" width={720} height={844} className="mx-auto h-44 w-auto" /><p className="mt-4 text-[17px] font-bold text-ink">No {species === 'cat' ? 'cats' : species === 'dog' ? 'dogs' : 'pets'} here yet</p><p className="mt-1 text-[15px]">Know a rescue who needs a family? Be the first to add one.</p></div>}
-        <h2 className="mb-4 mt-10 text-[20px] font-bold text-ink">How it works for rescuers</h2>
-        <ol className="space-y-4">{STEPS.map(([a, b], i) => <li key={a} className="flex gap-4"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-mint text-[16px] font-bold text-ink">{i + 1}</span><span><b className="block text-[16px] text-ink">{a}</b><span className="text-[15px]">{b}</span></span></li>)}</ol>
-        <Link href="/new" className={`${linkBtn} mt-7 bg-plum text-white`}>Add a pet</Link>
-        <footer className="mt-10 border-t border-line pt-5 text-[14px] leading-relaxed"><p>Made by <a className="font-semibold text-plum underline" href="https://www.mylopaws.com/?utm_source=adoptions&utm_medium=footer">Mylopaws</a>, Bengaluru. Pets here are never for sale.</p><p className="mt-1 flex gap-5"><Link className="flex min-h-[44px] items-center font-semibold text-plum underline" href="/rules">Adoption rules</Link><Link className="flex min-h-[44px] items-center font-semibold text-plum underline" href="/privacy">Privacy</Link></p></footer>
-      </main>
-    </div>
+          : <div className="card flat items-start md:!p-10"><span className="tag y">Be the first</span><h3>No {species === 'cat' ? 'cats' : species === 'dog' ? 'dogs' : 'pets'} here yet.</h3><p>Know a rescue in Bengaluru who needs a family? Add them and share the page today.</p><Link href="/new" className="btn btn-primary mt-2">Add a pet</Link></div>}
+      </div></section>
+      <section className="section tight alt"><div className="wrap split !items-start">
+        <div><div className="eyebrow">For rescuers</div><h2>One page. <em>Every group.</em></h2><p className="lead mt-4">Stop typing the same post again and again. Make it once, share it everywhere, and keep every request in one place.</p></div>
+        <div className="steps">{STEPS.map(([a, b]) => <div key={a} className="step"><div><h3>{a}</h3><p>{b}</p></div></div>)}</div>
+      </div></section>
+      <section className="section tight"><div className="wrap"><div className="cta-band"><div><h2>Know a rescue who needs <em>a family?</em></h2><p>Three minutes from you could mean a sofa for them.</p></div><Link href="/new" className="btn btn-yellow">Add a pet</Link></div></div></section>
+    </main><Footer /></>
   );
 }

@@ -1,13 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource/poppins/latin-400.css';
-import '@fontsource/poppins/latin-500.css';
-import '@fontsource/poppins/latin-600.css';
-import '@fontsource/poppins/latin-700.css';
-import '@fontsource/poppins/latin-800.css';
+import localFont from 'next/font/local';
 import './globals.css';
 import Visits from '@/components/Visits';
 import { LIVE, origin } from '@/lib/site';
+
+// Same self-hosted Montserrat as mylopaws.com.
+const mont = localFont({
+  src: [
+    { path: '../node_modules/@fontsource/montserrat/files/montserrat-latin-400-normal.woff2', weight: '400', style: 'normal' },
+    { path: '../node_modules/@fontsource/montserrat/files/montserrat-latin-500-normal.woff2', weight: '500', style: 'normal' },
+    { path: '../node_modules/@fontsource/montserrat/files/montserrat-latin-600-normal.woff2', weight: '600', style: 'normal' },
+    { path: '../node_modules/@fontsource/montserrat/files/montserrat-latin-700-normal.woff2', weight: '700', style: 'normal' },
+    { path: '../node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2', weight: '800', style: 'normal' },
+  ],
+  variable: '--font-mont', display: 'swap', adjustFontFallback: 'Arial',
+});
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -18,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
     robots: LIVE ? undefined : { index: false, follow: false },
   };
 }
-export const viewport: Viewport = { themeColor: '#6B1A47', width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
+export const viewport: Viewport = { themeColor: '#681947', width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 export default function Root({ children }: { children: ReactNode }) {
-  return <html lang="en-IN"><body className="font-sans antialiased">{children}<Visits /></body></html>;
+  return <html lang="en-IN" className={mont.variable}><body>{children}<Visits /></body></html>;
 }
