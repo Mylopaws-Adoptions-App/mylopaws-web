@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { GoogleAnalytics } from '@next/third-parties/google';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { mediaFor } from '@/lib/media';
 import TabBar from '@/components/TabBar';
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* GA4: enhanced measurement (page_view on SPA route changes, scroll, outbound, forms,
             downloads) + AnalyticsClickTracker for a custom `interaction` event on every click. */}
         <AnalyticsClickTracker />
+        <Analytics />
       </body>
       <GoogleAnalytics gaId={GA_ID} />
     </html>
