@@ -22,6 +22,26 @@ Deno.serve(async (req) => {
   const { data: s } = await db.from('app_config').select('value').eq('key', 'ops_alert_secret').maybeSingle();
   if (!s?.value || req.headers.get('x-alert-secret') !== String(s.value)) return new Response('unauthorized', { status: 401 });
   const id = E('RAZORPAY_KEY_ID'), sec = E('RAZORPAY_KEY_SECRET'), wh = E('RAZORPAY_WEBHOOK_SECRET');
+  // Read-only: {event:'recent', days} lists captured payments and where each came from. No names, last 4 of the phone only.
+  const reqBody = await req.clone().json().catch(() => ({}));
+  if (reqBody.event === 'recent') {
+    const auth = { Authorization: 'Basic ' + btoa(`${id}:${sec}`) };
+    const from = Math.floor(Date.now() / 1000) - Math.max(1, Math.min(30, Number(reqBody.days ?? 7))) * 86400;
+    // deno-lint-ignore no-explicit-any
+    const get = async (path: string): Promise<any> => { const r = await fetch(`https://api.razorpay.com/v1${path}`, { headers: auth, signal: AbortSignal.timeout(15000) }); const j = await r.json().catch(() => ({})); return r.ok ? j : { failed: r.status, why: j?.error?.description }; };
+    // deno-lint-ignore no-explicit-any
+    const all: any[] = [];
+    let failed = null;
+    for (let skip = 0; skip < 500; skip += 100) { const j = await get(`/payments?from=${from}&count=100&skip=${skip}`); if (j.failed) { failed = j; break; } all.push(...(j.items ?? [])); if ((j.items ?? []).length < 100) break; }
+    const out = [];
+    for (const p of all.filter((x) => x.status === 'captured' || x.status === 'authorized' || x.status === 'refunded')) {
+      let qr = null;
+      if (!p.order_id) { const q = await get(`/payments/qr_codes?payment_id=${p.id}`); qr = q.failed ? q : (q.items ?? []).map((x: Record<string, unknown>) => ({ id: x.id, name: x.name, usage: x.usage, description: x.description })); }
+      out.push({ id: p.id, at: p.created_at, rs: p.amount / 100, status: p.status, method: p.method, order: p.order_id, invoice: p.invoice_id, description: p.description, note_keys: Object.keys(p.notes ?? {}), order_type: p.notes?.order_type ?? null, phone4: String(p.contact ?? '').slice(-4), qr });
+    }
+    return new Response(JSON.stringify({ total: all.length, failed, out }), { headers: { 'Content-Type': 'application/json' } });
+  }
+
   let api = await works(id, sec);
   if (api !== 'ok' && api !== 'missing') { await new Promise((r) => setTimeout(r, 15000)); api = await works(id, sec); }
   const names = Object.keys(Deno.env.toObject()).filter((n) => /razor|rzp/i.test(n));
