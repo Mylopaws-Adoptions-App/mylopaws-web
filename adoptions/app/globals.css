@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+body { background: #fff; color: #333; }
+:focus-visible { outline: 3px solid #6B1A47; outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .rise { animation: up .22s cubic-bezier(.2,.8,.2,1) both; }
+}
+
+@media (prefers-reduced-motion: no-preference) { .stamp { animation: stamp .35s cubic-bezier(.2,1.4,.4,1) both; } @keyframes stamp { from { transform: scale(1.6) rotate(-14deg); opacity: 0; } } }
+.snap::-webkit-scrollbar { display: none; } .snap { scrollbar-width: none; }

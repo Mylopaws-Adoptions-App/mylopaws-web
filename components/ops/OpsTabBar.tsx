@@ -3,7 +3,7 @@ import type React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
-import { CarIcon, SparkleIcon, CatIcon, MoreIcon, MicIcon, TeamIcon, MegaphoneIcon, BagIcon, ChatIcon } from '@/components/design/nav-icons';
+import { CarIcon, SparkleIcon, CatIcon, MoreIcon, MicIcon, TeamIcon, MegaphoneIcon, BagIcon, ChatIcon, PawIcon } from '@/components/design/nav-icons';
 import { Sheet } from '@/components/design';
 
 /**
@@ -31,6 +31,7 @@ const PRIMARY_SUPPLIER: Item[] = [
 
 const MORE_ITEMS: Item[] = [
   { href: '/ops/chats', label: 'Chats', Icon: ChatIcon },
+  { href: '/ops/adoptions', label: 'Adoptions', Icon: PawIcon },
   { href: '/ops/assistant', label: 'Assistant', Icon: MicIcon },
   { href: '/ops/team', label: 'Team', Icon: TeamIcon },
   { href: '/ops/composer', label: 'Push', Icon: MegaphoneIcon },
