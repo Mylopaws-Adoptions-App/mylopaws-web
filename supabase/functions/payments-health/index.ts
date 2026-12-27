@@ -42,6 +42,14 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({ total: all.length, failed, out }), { headers: { 'Content-Type': 'application/json' } });
   }
 
+  // Read-only: {event:'wa_message', sid} says which of our WhatsApp numbers a Twilio message used, and its delivery status.
+  if (reqBody.event === 'wa_message' && /^(SM|MM)[0-9a-f]{32}$/.test(String(reqBody.sid ?? ''))) {
+    const ac = E('TWILIO_ACCOUNT_SID');
+    const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${ac}/Messages/${reqBody.sid}.json`, { headers: { Authorization: 'Basic ' + btoa(`${ac}:${E('TWILIO_AUTH_TOKEN')}`) }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    return new Response(JSON.stringify({ wa_message: r.status, from: j.from, to: j.to, direction: j.direction, status: j.status, sent: j.date_sent }), { headers: { 'Content-Type': 'application/json' } });
+  }
+
   let api = await works(id, sec);
   if (api !== 'ok' && api !== 'missing') { await new Promise((r) => setTimeout(r, 15000)); api = await works(id, sec); }
   const names = Object.keys(Deno.env.toObject()).filter((n) => /razor|rzp/i.test(n));
