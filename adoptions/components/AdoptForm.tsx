@@ -18,6 +18,7 @@ export default function AdoptForm({ slug, name, rescuer }: { slug: string; name:
   const send = async () => {
     if (who.trim().length < 2) return setErr('Please add your name.');
     if (!/^[6-9]\d{9}$/.test(tel)) return setErr('Enter a valid 10-digit mobile number.');
+    if (area.trim().length < 2) return setErr('Please add your area, so the rescuer knows how far you are.');
     if (!ok) return setErr(`Please tick the box so we can share your answers with ${rescuer}.`);
     setBusy(true); setErr('');
     try {
@@ -38,7 +39,7 @@ export default function AdoptForm({ slug, name, rescuer }: { slug: string; name:
     <Shell title={q ? fill(q.q) : 'Who should reply to you?'} sub={q ? `Question ${i + 1} of ${N}` : 'Last step'} onBack={back} footer={q ? undefined : <Button busy={busy} onClick={send}>{busy ? 'Sending…' : 'Send my answers'}</Button>}>
       <Steps at={i} of={N + 1} />
       {q ? <div className="space-y-3">{q.options.map((o) => <button key={o} type="button" aria-pressed={a[q.id] === o} onClick={() => { setA({ ...a, [q.id]: o }); setI(i + 1); scrollTo(0, 0); }} className={`min-h-[60px] w-full rounded-card border px-5 text-left text-[16px] font-semibold ${a[q.id] === o ? 'border-plum bg-plum-tint text-plum' : 'border-line bg-white text-ink active:bg-plum-soft'}`}>{o}</button>)}<p className="pt-2 text-[14px] text-muted">There are no wrong answers. Honest ones help {name} find the right home.</p></div>
-        : <><Field label="Your name" autoComplete="name" maxLength={60} value={who} onChange={(e) => setWho(e.target.value)} /><Field label="Your WhatsApp number (+91)" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={18} value={tel} onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setTel((d.length > 10 ? d.replace(/^(91|0)/, '') : d).slice(0, 10)); }} /><Field label="Your area and city" placeholder="HSR Layout, Bengaluru" maxLength={80} value={area} onChange={(e) => setArea(e.target.value)} />
+        : <><Field label="Your name" autoComplete="name" maxLength={60} value={who} onChange={(e) => setWho(e.target.value)} /><Field label="Your WhatsApp number (+91)" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={18} value={tel} onChange={(e) => { const d = e.target.value.replace(/\D/g, ''); setTel((d.length > 10 ? d.replace(/^(91|0)/, '') : d).slice(0, 10)); }} /><Field label="Your area in Bengaluru" placeholder="HSR Layout" maxLength={80} value={area} onChange={(e) => setArea(e.target.value)} />
           <Tick checked={ok} onChange={setOk}>I’m 18 or older, and Mylopaws may share my name, number and answers with {rescuer}.</Tick>
           <Tick checked={offers} onChange={setOffers}>Optional: Mylopaws may WhatsApp me pet care tips and offers.</Tick><Problem>{err}</Problem></>}
     </Shell>

@@ -15,11 +15,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ p
         <div className="flex min-h-[48px] items-center justify-between"><span className="flex items-center gap-2 text-[17px] font-bold"><Paw className="h-6 w-6 text-mint" /> Mylopaws <span className="font-medium text-white/80">Adoptions</span></span>
           <Link href="/mine" className="-mr-3 flex min-h-[48px] items-center px-3 text-[15px] font-semibold">My pets</Link></div>
         <h1 className="mt-5 text-[34px] font-extrabold leading-[1.12] tracking-[-0.6px]">Every rescue deserves a good introduction.</h1>
-        <p className="mt-3 text-[16px] leading-relaxed text-white/90">Make a page for the pet you rescued and share it anywhere. Free for rescuers, free for families.</p>
+        <p className="mt-3 text-[16px] leading-relaxed text-white/90">Rescued a dog or cat in Bengaluru? Make them a page and share it anywhere. Free for rescuers, free for families.</p>
         <Link href="/new" className={`${linkBtn} mt-6 bg-butter text-ink`}>Find a rescue a home</Link>
       </header>
       <main className="-mt-4 rounded-t-sheet bg-white px-5 pb-14 pt-7">
-        <div className="mb-4 flex items-center justify-between gap-2"><h2 className="text-[20px] font-bold text-ink">Looking for a family</h2></div>
+        <div className="mb-4 flex items-center justify-between gap-2"><h2 className="text-[20px] font-bold text-ink">Looking for a family in Bengaluru</h2></div>
         <nav aria-label="Filter pets" className="mb-5 flex gap-2">{([[null, 'All'], ['dog', 'Dogs'], ['cat', 'Cats']] as const).map(([k, l]) => <Link key={l} href={k ? `/?pet=${k}` : '/'} scroll={false} aria-current={species === k ? 'page' : undefined} className={`flex min-h-[48px] items-center rounded-full px-5 text-[15px] font-semibold ${species === k ? 'bg-ink text-white' : 'border border-line text-body'}`}>{l}</Link>)}</nav>
         {pets === null ? <p role="alert" className="rounded-input bg-[#FDECEC] px-4 py-3 text-[14px] font-medium text-[#A8232A]">We couldn’t load the pets just now. Please refresh the page.</p>
           : pets.length ? <ul className="grid grid-cols-2 gap-3">{pets.map((p) => (

@@ -27,7 +27,7 @@ export default function NewPet() {
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => { setD((x) => ({ ...x, [k]: v })); setErr(''); };
 
   useEffect(() => { // a half-finished form survives a closed tab; photos have to be added again
-    if (!editId) try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { setD({ ...EMPTY, ...s.d }); setNum(s.num ?? ''); setUnit(s.unit === 'y' ? 'y' : 'm'); } } catch { /* start fresh */ }
+    if (!editId) try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) { setD({ ...EMPTY, ...s.d, city: 'Bengaluru' }); setNum(s.num ?? ''); setUnit(s.unit === 'y' ? 'y' : 'm'); } } catch { /* start fresh */ }
     ready.current = true;
     return () => srcs.current.forEach((s) => URL.revokeObjectURL(s));
   }, [editId]);
@@ -50,7 +50,7 @@ export default function NewPet() {
   const fresh = (t: number) => { const w = writeUp(draft, t); setTurn(t); setHead(w.headline); setStory(w.story); setTouched(false); };
   const check = (): string => {
     if (step === 0) return !pics.length ? 'Please add at least one photo.' : !d.name.trim() ? 'Please add a name. A temporary one is fine.' : !d.species ? 'Please choose dog or cat.' : !d.sex ? 'Please choose male or female.' : textProblem(d.name);
-    if (step === 1) return months === null || !Number.isInteger(months) || months > 300 ? 'Please check the age.' : d.city.trim().length < 2 ? 'Please add the city.' : textProblem(`${d.breed} ${d.area} ${d.city}`);
+    if (step === 1) return months === null || !Number.isInteger(months) || months > 300 ? 'Please check the age.' : (d.area ?? '').trim().length < 2 ? 'Please add the area in Bengaluru.' : textProblem(`${d.breed} ${d.area} ${d.city}`);
     if (step === 2) return textProblem(d.health_note ?? '');
     if (step === 3) return !d.traits.length ? 'Please pick at least one.' : textProblem(d.met);
     if (step === 4) return head.trim().length < 3 ? 'Please add a headline.' : story.trim().length < 20 ? 'Please add a little more to the story.' : textProblem(`${head}\n${story}`) || (promise ? '' : 'Please tick the box to continue.');
@@ -108,9 +108,8 @@ export default function NewPet() {
         <Chips label="Months or years?" options={[{ id: 'm', label: 'Months' }, { id: 'y', label: 'Years' }]} value={unit} onChange={setUnit} />
         <Field label="Breed (optional)" value={d.breed ?? ''} maxLength={60} placeholder="Indie, Labrador mix…" onChange={(e) => set('breed', e.target.value)} />
         <Chips label="Size when grown (optional)" options={[{ id: 'small', label: 'Small' }, { id: 'medium', label: 'Medium' }, { id: 'large', label: 'Large' }]} value={d.size} onChange={(v) => set('size', d.size === v ? null : v)} />
-        <Field label="City" value={d.city} maxLength={60} onChange={(e) => set('city', e.target.value)} />
-        <Field label="Area (optional)" value={d.area ?? ''} maxLength={60} placeholder="HSR Layout" onChange={(e) => set('area', e.target.value)} />
-        <p className="-mt-2 text-[13px] text-muted">The area only. Never add your full address.</p>
+        <Field label="Area in Bengaluru" value={d.area ?? ''} maxLength={60} placeholder="HSR Layout" onChange={(e) => set('area', e.target.value)} />
+        <p className="-mt-2 text-[13px] text-muted">The area only. Never add your full address. We’re open in Bengaluru for now.</p>
       </>}
       {step === 2 && <>
         {([['vaccinated', 'Vaccinated?'], ['dewormed', 'Dewormed?'], ['sterilised', 'Sterilised?'], ['kids', 'Good with children?'], ['dogs', 'Good with dogs?'], ['cats', 'Good with cats?']] as const).map(([k, l]) => <Chips key={k} label={l} options={YN} value={d[k]} onChange={(v) => set(k, v)} />)}

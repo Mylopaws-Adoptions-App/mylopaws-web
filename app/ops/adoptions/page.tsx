@@ -4,7 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { LoadingState } from '@/components/design';
 
 // Mylopaws Adoptions: approve pets for the public list, act on reports. The pet's link already works before approval.
-const SITE = 'https://mylopaws-adoptions.vercel.app';
+const SITE = 'https://mylopaws.co';
 type Row = {
   id: string; slug: string; name: string; species: string; sex: string; breed: string | null; age_months: number; city: string; area: string | null; headline: string; story: string; health_note: string | null; photos: string[];
   status: 'available' | 'on_hold' | 'adopted'; listed: 'pending' | 'approved' | 'declined' | 'blocked'; views: number; enquiries: number; created_at: string;

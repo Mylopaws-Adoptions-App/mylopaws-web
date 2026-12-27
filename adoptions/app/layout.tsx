@@ -12,8 +12,8 @@ import { LIVE, origin } from '@/lib/site';
 export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(await origin()),
-    title: { default: 'Mylopaws Adoptions: a page for every rescue', template: '%s | Mylopaws Adoptions' },
-    description: 'Rescuers: add photos and a few details, and get a page for your rescue that you can share on WhatsApp, Instagram and Facebook. Free, always.',
+    title: { default: 'Mylopaws Adoptions: rescue dogs and cats in Bengaluru', template: '%s | Mylopaws Adoptions' },
+    description: 'Rescuers in Bengaluru: add photos and a few details, and get a page for your rescue that you can share on WhatsApp, Instagram and Facebook. Free, always.',
     openGraph: { siteName: 'Mylopaws Adoptions', type: 'website', locale: 'en_IN' },
     robots: LIVE ? undefined : { index: false, follow: false },
   };

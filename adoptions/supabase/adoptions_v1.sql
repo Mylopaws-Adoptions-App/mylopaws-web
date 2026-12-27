@@ -150,7 +150,8 @@ begin
   elsif (select count(*) from adopt_pets where rescuer_id = auth.uid() and status <> 'adopted') >= 60 then raise exception 'LIMIT';
   end if;
   n.name := btrim(p->>'name'); n.species := p->>'species'; n.sex := p->>'sex'; n.age_months := (p->>'age_months')::int;
-  n.breed := nullif(btrim(p->>'breed'), ''); n.size := nullif(p->>'size', ''); n.city := btrim(p->>'city'); n.area := nullif(btrim(p->>'area'), '');
+  n.breed := nullif(btrim(p->>'breed'), ''); n.size := nullif(p->>'size', ''); n.city := 'Bengaluru'; -- Bengaluru only for now
+  n.area := nullif(btrim(p->>'area'), '');
   n.vaccinated := coalesce(p->>'vaccinated', 'unsure'); n.dewormed := coalesce(p->>'dewormed', 'unsure'); n.sterilised := coalesce(p->>'sterilised', 'unsure');
   n.kids := coalesce(p->>'kids', 'unsure'); n.dogs := coalesce(p->>'dogs', 'unsure'); n.cats := coalesce(p->>'cats', 'unsure');
   n.health_note := nullif(btrim(p->>'health_note'), ''); n.headline := btrim(p->>'headline'); n.story := btrim(p->>'story');
