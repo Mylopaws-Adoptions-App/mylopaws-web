@@ -9,7 +9,7 @@ export const Header = () => (
     <nav aria-label="Main" className="flex items-center gap-2"><Link href="/rules" className="plain hidden px-3 text-[15px] font-semibold text-body md:block">Adoption rules</Link><Link href="/mine" className="btn btn-ghost">My pets</Link><Link href="/new" className="btn btn-primary !hidden md:!inline-flex">Add a pet</Link></nav>
   </div></header>
 );
-const M = 'https://www.mylopaws.com', Q = '?utm_source=adoptions&utm_medium=footer';
+const M = 'https://mylopaws.com', Q = '?utm_source=adoptions&utm_medium=footer';
 export const Footer = () => (
   <footer className="site-footer"><div className="wrap">
     <div className="foot-grid">

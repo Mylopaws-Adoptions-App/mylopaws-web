@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 }
 const say = (v: Yn) => ({ yes: 'Yes', no: 'No', unsure: 'Not known' })[v];
 const Row = ({ k, v }: { k: string; v: string }) => <div className="flex min-h-[48px] items-center justify-between gap-4 border-b border-line py-2 last:border-0"><dt className="text-[15px]">{k}</dt><dd className="text-right text-[15px] font-bold text-plum">{v}</dd></div>;
-const u = (path: string) => `https://www.mylopaws.com${path}?utm_source=adoptions&utm_medium=pet_page`;
+const u = (path: string) => `https://mylopaws.com${path}?utm_source=adoptions&utm_medium=pet_page`;
 
 export default async function PetPage({ params }: P) {
   const p: Pet | null = await getPet((await params).slug); if (!p) notFound();

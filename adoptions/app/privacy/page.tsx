@@ -11,5 +11,5 @@ export default function Privacy() {
     <H>Mylopaws</H>
     <p>Mylopaws is a brand of Prescom Technologies, Bengaluru. Our team can see pet pages, reports and rescuers’ numbers so we can keep the site safe. We keep visit counts without cookies. We don’t sell your details.</p>
     <H>Your choices</H>
-    <p>You can edit or delete a page at any time from “My pets”. To delete your whole account or ask a question, use our <a className="font-semibold text-plum underline" href="https://www.mylopaws.com/data-deletion/">data deletion page</a>. If you use the Mylopaws app with the same number, it’s the same account. Read the full <a className="font-semibold text-plum underline" href="https://www.mylopaws.com/privacy-policy/">Mylopaws privacy policy</a>.</p></div></Shell>;
+    <p>You can edit or delete a page at any time from “My pets”. To delete your whole account or ask a question, use our <a className="font-semibold text-plum underline" href="https://mylopaws.com/data-deletion/">data deletion page</a>. If you use the Mylopaws app with the same number, it’s the same account. Read the full <a className="font-semibold text-plum underline" href="https://mylopaws.com/privacy-policy/">Mylopaws privacy policy</a>.</p></div></Shell>;
 }
