@@ -6,6 +6,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
  *  v24: a late "failed" can never undo a paid booking; a database error returns 500 so Razorpay retries;
  *       every event (and every bad signature) is logged in webhook_debug; double payments and payments on
  *       cancelled orders are queued as note 'payment_alert' (shop-payments sends those to Kush on WhatsApp).
+ *  v34: a Payment Link has its own Razorpay order id, so payment.captured for a link did not match the shop order and
+ *       waited for the 15-minute check (orders #25, #32). Now matched through the link itself (findByLink).
  */
 const ORDER_TABLE: Record<string, string> = { travel: 'orders', dermacare: 'dermacare_orders' };
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -55,6 +57,40 @@ async function payShop(so: Row, paymentId: string | null, paise: number, extra: 
   if (so.delivery_status === 'cancelled' || so.status === 'cancelled') await alert(`cancelled:${so.id}`, `Order #${so.order_number} was already cancelled, but the customer has now paid Rs ${paise / 100}. Reopen it or refund.`);
   return true;
 }
+/** The customer paid through a Payment Link: find the shop order that link belongs to. Never throws (the 15-minute check is the backup). */
+async function findByLink(pay: Row): Promise<Row | null> {
+  try {
+    const noted = String(pay.notes?.shop_order_id ?? '');
+    if (/^[0-9a-f-]{36}$/i.test(noted)) {
+      const { data } = must(await db.from('shop_orders').select(SHOP).eq('id', noted).maybeSingle());
+      if (data) return data;
+    }
+    // same amount, has a link, recent: ask Razorpay which link this payment belongs to
+    const { data: rows } = must(await db.from('shop_orders').select(`${SHOP}, razorpay_payment_link_id`).not('razorpay_payment_link_id', 'is', null)
+      .eq('total', Number(pay.amount) / 100).gte('created_at', new Date(Date.now() - 60 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(10));
+    const auth = 'Basic ' + btoa(`${Deno.env.get('RAZORPAY_KEY_ID')}:${Deno.env.get('RAZORPAY_KEY_SECRET')}`);
+    for (const o of (rows ?? []) as Row[]) {
+      const r = await fetch(`https://api.razorpay.com/v1/payment_links/${o.razorpay_payment_link_id}`, { headers: { Authorization: auth }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) { await log('link_lookup_error', { payment: pay.id, order: o.order_number, http: r.status }); continue; }
+      const pl: Row = await r.json();
+      if ((pl.order_id && pl.order_id === pay.order_id) || (pl.payments ?? []).some((x: Row) => x.payment_id === pay.id)) return o;
+    }
+  } catch (e) { await log('link_lookup_error', { payment: pay.id, message: String((e as Error)?.message ?? e).slice(0, 200) }); }
+  return null;
+}
+
+/** Orders placed in chat get their "payment received" message from the bot. */
+async function confirmInChat(so: Row) {
+  if (!['whatsapp', 'instagram', 'chat'].includes(String(so.channel))) return;
+  try {
+    const { data: k } = await db.from('app_config').select('value').eq('key', 'wa_bot_key').maybeSingle();
+    if (!k?.value) return;
+    const fn = (so.contact_id || so.channel === 'instagram' || so.channel === 'chat') ? 'shop-agent' : 'wa-bot';
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${fn}?key=${encodeURIComponent(String(k.value))}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'shop_order_paid', order_id: so.id }),
+    });
+  } catch (e) { console.error('chat confirm failed', e); }
+}
 const SHOP = 'id, order_number, total, status, payment_status, delivery_status, razorpay_payment_id, channel, contact_id';
 
 Deno.serve(async (req: Request) => {
@@ -80,17 +116,7 @@ Deno.serve(async (req: Request) => {
       let { data: so } = must(await db.from('shop_orders').select(SHOP).eq('razorpay_payment_link_id', pl.id).maybeSingle());
       // an older reminder link that was since replaced still carries the order id in its notes
       if (!so && pl.notes?.shop_order_id) so = must(await db.from('shop_orders').select(SHOP).eq('id', pl.notes.shop_order_id).maybeSingle()).data;
-      if (so && await payShop(so, pay?.id ?? null, Number(pl.amount_paid ?? pay?.amount), { razorpay_order_id: pay?.order_id ?? pl.order_id ?? null }) && ['whatsapp', 'instagram', 'chat'].includes(String(so.channel))) {
-        try {
-          const { data: k } = await db.from('app_config').select('value').eq('key', 'wa_bot_key').maybeSingle();
-          if (k?.value) {
-            const fn = (so.contact_id || so.channel === 'instagram' || so.channel === 'chat') ? 'shop-agent' : 'wa-bot';
-            await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/${fn}?key=${encodeURIComponent(String(k.value))}`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event: 'shop_order_paid', order_id: so.id }),
-            });
-          }
-        } catch (e) { console.error('chat confirm failed', e); }
-      }
+      if (so && await payShop(so, pay?.id ?? null, Number(pl.amount_paid ?? pay?.amount), { razorpay_order_id: pay?.order_id ?? pl.order_id ?? null })) await confirmInChat(so);
       return new Response('ok');
     }
 
@@ -119,7 +145,10 @@ Deno.serve(async (req: Request) => {
       }
 
       const { data: so } = must(await db.from('shop_orders').select(SHOP).eq('razorpay_order_id', pay.order_id).maybeSingle());
-      if (so && paid) await payShop(so, pay.id, Number(pay.amount));
+      const viaLink = !so && paid ? await findByLink(pay) : null;
+      if (viaLink) {
+        if (await payShop(viaLink, pay.id, Number(pay.amount), { razorpay_order_id: pay.order_id })) await confirmInChat(viaLink);
+      } else if (so && paid) await payShop(so, pay.id, Number(pay.amount));
       else if (so) must(await db.from('shop_orders').update({ payment_status: 'failed', updated_at: now }).eq('id', so.id).neq('payment_status', 'paid'));
     }
     return new Response('ok');
