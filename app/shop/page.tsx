@@ -79,7 +79,7 @@ function ShopHome() {
   const banners = [
     { bg: 'from-plum to-plum-dark', t: 'Tick & flea season', s: 'Sprays, washes, spot-ons and collars', cta: 'Shop now', href: '/s?c=Antiparasitic', e: '🪲' },
     { bg: 'from-plum-dark to-plum', t: 'Not sure what to buy?', s: 'Type the problem in the search bar. Mylo picks for you.', cta: 'Ask Mylo', href: '', e: '🐾' },
-    { bg: 'from-plum to-plum-dark', t: `Free delivery over ${inr(delivery.free_min)}`, s: `Delivery ${nextRun || 'in 1–3 days'} · free pickup in HSR Layout`, cta: 'See deals', href: '/s?k=deals&sort=save', e: '🚚' },
+    { bg: 'from-plum to-plum-dark', t: `Free delivery over ${inr(delivery.free_min)}`, s: `Delivery ${nextRun || 'in 1–3 days'} · free HSR Layout pickup from ₹250`, cta: 'See deals', href: '/s?k=deals&sort=save', e: '🚚' },
   ];
 
   return (

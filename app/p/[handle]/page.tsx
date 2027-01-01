@@ -77,7 +77,7 @@ export default function ProductPage() {
 
           <section className="mx-4 mt-4 rounded-[10px] border border-line p-3">
             <DeliveryLine p={p} />
-            <p className="text-[12px] text-body">Or <b>FREE pickup</b> from our HSR Layout store</p>
+            <p className="text-[12px] text-body">Or <b>FREE pickup</b> from our HSR Layout store on orders of ₹250 or more</p>
             {p.vaccine ? (
               <>
                 <p className="mt-2 text-[14px] text-body">Vaccines need cold-chain handling, so our team arranges them with you directly.</p>

@@ -18,7 +18,7 @@ type Done = { order_number: number; total: number; promised: string | null; pick
 export default function Checkout() {
   const router = useRouter();
   const { cart, subtotal, clear, delivery, nextRun, session, authReady, support } = useShop();
-  const [ful, setFul] = useState<'delivery' | 'pickup'>('delivery');
+  const [fulPick, setFul] = useState<'delivery' | 'pickup'>('delivery');
   const [name, setName] = useState('');
   const [addr, setAddr] = useState<Addr>({ line1: '', landmark: '', pincode: '' });
   const [editAddr, setEditAddr] = useState(true);
@@ -44,6 +44,9 @@ export default function Checkout() {
   }, [session]);
 
   const needsRx = cart.some((l) => l.product.rx);
+  const pickupMin = delivery.pickup_min ?? 250; // app_config.shop_delivery.pickup_min
+  const pickupOk = delivery.pickup_enabled && subtotal >= pickupMin;
+  const ful = fulPick === 'pickup' && !pickupOk ? 'delivery' : fulPick; // below the minimum an earlier pickup choice falls back to delivery
   const fee = ful === 'delivery' && subtotal < delivery.free_min ? delivery.fee : 0;
   const total = subtotal + fee;
 
@@ -126,10 +129,10 @@ export default function Checkout() {
         <Step n={1} title="Delivery">
           <div className="grid grid-cols-2 gap-2">
             {(['delivery', 'pickup'] as const).filter((f) => f === 'delivery' || delivery.pickup_enabled).map((f) => (
-              <button key={f} type="button" onClick={() => setFul(f)} aria-pressed={ful === f}
-                className={`rounded-[10px] border-2 p-3 text-left ${ful === f ? 'border-plum bg-plum-soft' : 'border-line'}`}>
+              <button key={f} type="button" onClick={() => setFul(f)} aria-pressed={ful === f} disabled={f === 'pickup' && !pickupOk}
+                className={`disabled:opacity-60 rounded-[10px] border-2 p-3 text-left ${ful === f ? 'border-plum bg-plum-soft' : 'border-line'}`}>
                 <span className="block text-[14px] font-bold text-ink">{f === 'delivery' ? '🚚 Home delivery' : '🏪 Store pickup'}</span>
-                <span className="block text-[12px] text-muted">{f === 'delivery' ? (subtotal >= delivery.free_min ? 'FREE' : `${inr(delivery.fee)} · FREE over ${inr(delivery.free_min)}`) : 'FREE · HSR Layout'}</span>
+                <span className="block text-[12px] text-muted">{f === 'delivery' ? (subtotal >= delivery.free_min ? 'FREE' : `${inr(delivery.fee)} · FREE over ${inr(delivery.free_min)}`) : pickupOk ? 'FREE · HSR Layout' : `For orders of ${inr(pickupMin)} or more`}</span>
               </button>
             ))}
           </div>

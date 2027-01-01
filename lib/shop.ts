@@ -9,7 +9,7 @@ export type Product = {
 };
 export type CartItem = { handle: string; qty: number; product: Product };
 export type ShopPet = { id?: string; name: string; species: 'dog' | 'cat'; weight_kg?: number | null; age_years?: number | null; breed?: string | null };
-export type DeliveryConfig = { fee: number; free_min: number; window: string; run_days: number[]; cutoff_hour: number; pickup_enabled: boolean };
+export type DeliveryConfig = { fee: number; free_min: number; window: string; run_days: number[]; cutoff_hour: number; pickup_enabled: boolean; pickup_min?: number };
 
 export const inr = (n: number) => '₹' + Math.round(Number(n)).toLocaleString('en-IN');
 export const MAX_QTY = 20;
