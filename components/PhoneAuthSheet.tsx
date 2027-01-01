@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { track } from '@/lib/analytics';
+import { useCaptcha, isCaptchaError, CAPTCHA_MESSAGE } from '@/lib/captcha';
 import { Sheet, PillButton } from '@/components/design';
 
 /**
@@ -34,6 +35,7 @@ export default function PhoneAuthSheet({ open, onClose, onVerified, title }: { o
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [cooldown, setCooldown] = useState(0);
+  const captcha = useCaptcha(open);
 
   const e164 = `+91${phone}`;
   const phoneValid = /^[6-9]\d{9}$/.test(phone); // Indian mobile numbers start 6–9
@@ -55,9 +57,9 @@ export default function PhoneAuthSheet({ open, onClose, onVerified, title }: { o
     if (!phoneValid) { setErr('Enter a valid 10-digit mobile number.'); return; }
     setBusy(true); setErr(null);
     track('login_start', { method: 'phone' });
-    const { error } = await supabase.auth.signInWithOtp({ phone: e164 });
+    const { error } = await supabase.auth.signInWithOtp({ phone: e164, options: { captchaToken: await captcha.token() } });
     setBusy(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(isCaptchaError(error.message) ? CAPTCHA_MESSAGE : error.message); return; }
     setStep('otp'); setCooldown(RESEND_SECONDS);
   };
 
@@ -94,7 +96,7 @@ export default function PhoneAuthSheet({ open, onClose, onVerified, title }: { o
                 placeholder="98765 43210" maxLength={10} aria-label="Mobile number"
                 value={phone}
                 onChange={(e) => { setPhone(e.target.value.replace(/\D/g, '').slice(0, 10)); setErr(null); }}
-                onKeyDown={(e) => { if (e.key === 'Enter') sendOtp(); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && !busy) sendOtp(); }}
                 className="min-h-[52px] w-full rounded-input border border-line bg-surface-alt px-4 text-[15px] tracking-wide text-ink outline-none placeholder:text-muted focus:border-plum"
               />
             </div>
@@ -130,6 +132,7 @@ export default function PhoneAuthSheet({ open, onClose, onVerified, title }: { o
           </button>
         </>
       )}
+      {captcha.box}
     </Sheet>
   );
 }

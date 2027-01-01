@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
+import { useCaptcha, isCaptchaError, CAPTCHA_MESSAGE } from '@/lib/captcha';
 import { PillButton, Field, Logo } from '@/components/design';
 
 export default function OpsLogin() {
@@ -10,12 +11,13 @@ export default function OpsLogin() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const router = useRouter();
+  const captcha = useCaptcha();
 
   const signIn = async () => {
     setBusy(true); setErr(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password, options: { captchaToken: await captcha.token() } });
     setBusy(false);
-    if (error) setErr(error.message === 'Invalid login credentials' ? 'Invalid credentials. Please try again.' : error.message);
+    if (error) setErr(error.message === 'Invalid login credentials' ? 'Invalid credentials. Please try again.' : isCaptchaError(error.message) ? CAPTCHA_MESSAGE : error.message);
     else router.replace('/ops/board/travel');
   };
 
@@ -31,6 +33,7 @@ export default function OpsLogin() {
         <Field label="Email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@mylopaws.com" />
         <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
         {err && <p className="mb-3 text-[13px] font-medium text-danger">{err}</p>}
+        {captcha.box}
         <PillButton type="submit" loading={busy}>Log In</PillButton>
         <p className="mt-4 text-center text-[12px] leading-[1.5] text-muted">Staff &amp; partner access only. Accounts are created by Mylopaws admins.</p>
       </form>
